@@ -42,3 +42,7 @@ repo/
 ### Local diagnostics ###
 /.agent/
 /RawOutput.txt
+
+### Python ###
+__pycache__/
+*.pyc

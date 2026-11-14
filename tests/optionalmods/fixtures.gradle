@@ -1,0 +1,17 @@
+// Original-bytecode fixtures need real discovered IDs for optional patch guards.
+// Generate only active entrypoints: NeoForge rejects undeclared @Mod classes.
+ext.addFixtureMods = { sourceSet, ids ->
+    def generated = layout.buildDirectory.dir("optional-fixtures/${sourceSet.name}")
+    def prepare = tasks.register("${sourceSet.name}FixtureMods") {
+        inputs.property('ids', ids)
+        outputs.dir(generated)
+        doLast {
+            def source = new File(generated.get().asFile, 'com/zinzinc/optionalmods/FixtureMods.java')
+            source.parentFile.mkdirs()
+            def text = 'package com.zinzinc.optionalmods;\nimport net.neoforged.fml.common.Mod;\npublic final class FixtureMods {\n'
+            ids.eachWithIndex { id, index -> text += "@Mod(\"${id}\") public static final class Mod${index} {}\n" }
+            source.setText(text + '}\n', 'UTF-8')
+        }
+    }
+    sourceSet.java.srcDir(prepare)
+}

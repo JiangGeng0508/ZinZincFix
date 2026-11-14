@@ -37,6 +37,7 @@ function initializeCoreMod() {
         'ponderer_composable_scale': {
             'target': {'type': 'CLASS', 'name': 'com.nododiiiii.ponderer.mixin.SceneTransformOffsetMixin'},
             'transformer': function (node) {
+                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.ponderer')) return node;
                 for (var i = 0; i < node.methods.size(); i++) {
                     var method = node.methods.get(i);
                     if (method.name !== 'ponderer$effectiveScale') continue;
@@ -105,6 +106,7 @@ function initializeCoreMod() {
         'simulated_picking_scale': {
             'target': {'type': 'CLASS', 'name': 'dev.simulated_team.simulated.mixin.ponder.PonderSceneTransformMixin'},
             'transformer': function (node) {
+                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.simulated')) return node;
                 for (var i = 0; i < node.methods.size(); i++) {
                     var method = node.methods.get(i);
                     if (method.name !== 'interpolateScaleFactor' || method.desc !== '(' + sceneDesc + 'F)F') continue;

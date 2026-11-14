@@ -24,7 +24,19 @@ public class OverrideSmoke {
         bus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             try {
                 PanelChecks.run();
-                if (FMLEnvironment.dist == Dist.CLIENT) ScreenChecks.run();
+                if ("absent".equals(System.getProperty("overrideSmoke.mode"))) {
+                    for (var method : AllBlocks.TEST_BLOCK.getClass().getDeclaredMethods()) {
+                        if (method.getName().equals("getCloneItemStack") && method.getParameterCount() == 5)
+                            throw new AssertionError("Create pick hook applied without either addon");
+                    }
+                    if (FMLEnvironment.dist == Dist.CLIENT) {
+                        var screen = Class.forName("net.minecraft.client.gui.screens.inventory.CartographyTableScreen");
+                        for (var method : screen.getDeclaredMethods()) {
+                            if (method.getName().equals("containerTick"))
+                                throw new AssertionError("Vanilla cartography hook applied without Moonlight");
+                        }
+                    }
+                } else if (FMLEnvironment.dist == Dist.CLIENT) ScreenChecks.run();
                 System.out.println("OVERRIDE PASS " + System.getProperty("overrideSmoke.mode") + " " + FMLEnvironment.dist);
                 finish(0);
             } catch (Throwable failure) { failure.printStackTrace(); finish(1); }

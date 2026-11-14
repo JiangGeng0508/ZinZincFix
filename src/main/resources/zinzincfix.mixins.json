@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.zinzinc.chorefix.mixin.client",
+  "plugin": "com.zinzinc.chorefix.compat.OptionalModMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "wakes.WakeClientTickerMixin",

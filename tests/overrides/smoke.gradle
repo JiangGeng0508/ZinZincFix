@@ -1,6 +1,7 @@
 // gradlew --no-configuration-cache -I tests/overrides/smoke.gradle -PoverrideMods=<mods> -PoverrideMode=both runClient
 allprojects {
     afterEvaluate {
+        apply from: file('tests/optionalmods/fixtures.gradle')
         def mode = providers.gradleProperty('overrideMode').getOrElse('both')
         def fixtures = file("build/override-smoke/fixtures-${mode}")
         def prepareSources = sourceSets.create('overridePrepare') {
@@ -25,7 +26,16 @@ allprojects {
             compileClasspath += sourceSets.main.compileClasspath + fixtureJar
             runtimeClasspath = output + configurations.runtimeClasspath
         }
+        def ids = ['create']
+        if (mode in ['both', 'baseline', 'left']) ids += ['deployer', 'moonlight']
+        if (mode in ['both', 'baseline', 'right']) ids += ['fluidlogistics', 'supplementaries']
+        addFixtureMods(checks, ids)
         tasks.named(checks.processResourcesTaskName) {
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+            doLast {
+                file("${destinationDir}/META-INF/neoforge.mods.toml").bytes =
+                    new File(fixtures, 'resources/META-INF/neoforge.mods.toml').bytes
+            }
             dependsOn prepare
             // Keep original helpers and their small adapters in one Java module.
             from({ zipTree(new File(fixtures, 'fixture.jar')) }) { include '**/*.class' }

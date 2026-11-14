@@ -39,6 +39,13 @@ public class PrepareFixtures {
         Files.createDirectories(resources);
         boolean left = Set.of("both", "baseline", "left").contains(args[2]);
         boolean right = Set.of("both", "baseline", "right").contains(args[2]);
+        Files.createDirectories(resources.resolve("META-INF"));
+        String metadata = Files.readString(Path.of("tests/overrides/resources/META-INF/neoforge.mods.toml"));
+        var ids = new ArrayList<>(List.of("create"));
+        if (left) ids.addAll(List.of("deployer", "moonlight"));
+        if (right) ids.addAll(List.of("fluidlogistics", "supplementaries"));
+        for (String id : ids) metadata += "\n[[mods]]\nmodId=\"" + id + "\"\nversion=\"1\"\ndisplayName=\"" + id + " fixture\"\n";
+        Files.writeString(resources.resolve("META-INF/neoforge.mods.toml"), metadata);
         try (ZipOutputStream jar = new ZipOutputStream(Files.newOutputStream(out.resolve("fixture.jar")));
              ZipFile deployer = mod(mods, "deployer-"); ZipFile fluid = mod(mods, "fluidlogistics-");
              ZipFile moonlight = mod(mods, "moonlight-"); ZipFile supplementaries = mod(mods, "supplementaries-")) {

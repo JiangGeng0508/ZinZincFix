@@ -2,6 +2,7 @@
 // gradlew --no-configuration-cache -I tests/ponder/smoke.gradle -PponderMode=both runClient
 allprojects {
     afterEvaluate {
+        apply from: file('tests/optionalmods/fixtures.gradle')
         def mode = providers.gradleProperty('ponderMode').getOrElse('both')
         def fixtures = file('build/ponder-smoke/fixtures')
         def checks = sourceSets.create('ponderSmoke') {
@@ -12,7 +13,16 @@ allprojects {
                 new File(fixtures, 'simulated-original.jar'))
             runtimeClasspath = output + configurations.runtimeClasspath
         }
+        addFixtureMods(checks, mode in ['both', 'baseline'] ? ['ponderer', 'simulated'] :
+            mode == 'absent' ? [] : [mode])
         dependencies.add('localRuntime', files(new File(fixtures, 'fixture.jar')))
+        tasks.named(checks.processResourcesTaskName) {
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+            doLast {
+                file("${destinationDir}/META-INF/neoforge.mods.toml").bytes =
+                    new File(fixtures, 'resources/META-INF/neoforge.mods.toml').bytes
+            }
+        }
         neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
         if (mode != 'baseline') dependencies.add('localRuntime', files(tasks.named('jar')))
         neoForge.mods { ponder_smoke { sourceSet(checks) } }

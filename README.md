@@ -2,6 +2,8 @@
 
 Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
+所有 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](tests/optionalmods/README.md)。
+
 ## Create Grappling Hooks 模型加载修复
 
 针对 `crash-2026-11-09_21.55.29-client.txt` 中的物品渲染崩溃：
@@ -101,7 +103,16 @@ Coremod 将 Moonlight 的隐式覆盖改成 TAIL 注入，保留 `hasCustomIcons
 dependencyOverrides = { xaeros_playerposition = ["-xaerominimap", "+xaerominimap"] }
 ```
 
-`-xaerominimap` 解除玩家位置模组对小地图的依赖约束，`+xaerominimap` 保持它在小地图之后加载。若已有其他依赖覆盖，应合并此条目并保留原配置；修改前备份文件，修改后重启游戏。
+`-xaerominimap` 解除玩家位置模组对小地图的依赖约束，`+xaerominimap` 保持它在小地图之后加载。此条目只适用于两个模组都启用的实例；玩家位置或小地图模组被移除 / 禁用时必须删除 `xaeros_playerposition` 条目，否则 NeoForge 会报告未知覆盖目标或依赖。保留其他模组的依赖覆盖。
+
+可在启动前或每次调整模组后运行同步脚本（Python 3.11+）：
+
+```powershell
+python -m pip install -r tools/requirements.txt
+python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautics'
+```
+
+脚本读取启用的顶层 `.jar` 中的模组元数据，以模组 ID 判断，忽略 `.jar.disabled` 等禁用文件；双方都存在时添加覆盖，否则移除。修改前自动备份 `fml.toml`，保留其他覆盖和注释；`--dry-run` 仅预览。可将命令放入启动器的启动前脚本。脚本不会自动随补丁 JAR 运行。
 
 该配置独立于 ZinZincFix JAR，必须随整合包的 `config/fml.toml` 分发；仅更新补丁 JAR 不会修复这次加载错误。配置不会限定小地图版本，当前验证范围是玩家位置 1.0.0、小地图 26.6.0、世界地图 1.47.0、XaeroPlus 2.37.2；升级这些模组后需重新检查是否仍需此覆盖。
 

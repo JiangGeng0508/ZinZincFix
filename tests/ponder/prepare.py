@@ -43,6 +43,11 @@ with zipfile.ZipFile(output / 'fixture.jar', 'w', zipfile.ZIP_DEFLATED) as jar:
 resources = output / 'resources'
 resources.mkdir(exist_ok=True)
 (resources / 'META-INF').mkdir(exist_ok=True)
+metadata = Path('tests/ponder/resources/META-INF/neoforge.mods.toml').read_text(encoding='utf-8')
+for key in ('ponderer', 'simulated'):
+    if key in active:
+        metadata += f'\n[[mods]]\nmodId="{key}"\nversion="1"\ndisplayName="{key} fixture"\n'
+(resources / 'META-INF/neoforge.mods.toml').write_text(metadata, encoding='utf-8')
 (resources / 'META-INF/accesstransformer.cfg').write_bytes(found['ponder']['META-INF/accesstransformer.cfg'])
 for key, mixins in selected.items():
     original = json.loads(found[key][key + '.mixins.json'])

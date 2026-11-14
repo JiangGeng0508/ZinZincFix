@@ -8,6 +8,8 @@
 
 1.0.8 起，fixture 从原模组 JSON 保留 `overwrites`、`injectors` 等策略，仅裁剪无关 Mixin 和依赖完整模组的 plugin / refmap。之前的 fixture 重新生成了精简配置，遗漏 Fluid Logistics 的 `overwrites.requireAnnotations=true`，因此 1.0.7 的测试无法发现其严格覆盖异常。
 
+1.0.9 起，fixture 还声明当前组合实际存在的模组 ID。新增 `-PoverrideMode=absent` 模式（仍需 `overrideMods` 读取原始素材），只声明 Create、不启用两个物流扩展和图标模组：客户端 / 服务端各比较 42 项默认取物行为，并确认 Create 没有新增五参数取物方法；客户端另确认原版制图台没有新增 tick 方法。
+
 用旧发布 JAR 复现本次启动错误（此命令预期失败，不是修复版通过测试）：
 
 ```powershell

@@ -12,6 +12,20 @@ import net.minecraft.core.registries.Registries;
 public final class ConfigSmoke {
     public ConfigSmoke(IEventBus bus, ModContainer container) {
         if (Boolean.getBoolean("configSmoke.absent")) {
+            try {
+                // The vanilla client hook used to be added unconditionally, even
+                // when Moonlight was absent. Force transformation and inspect it.
+                if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+                    var screen = Class.forName("net.minecraft.client.gui.screens.inventory.CartographyTableScreen");
+                    for (var method : screen.getDeclaredMethods()) {
+                        if (method.getName().equals("containerTick"))
+                            throw new AssertionError("Cartography hook applied without Moonlight");
+                    }
+                }
+            } catch (Throwable failure) {
+                failure.printStackTrace();
+                TestExit.finish(1);
+            }
             System.out.println("CONFIG ABSENT PASS: packaged patch loads without optional mods");
             TestExit.finish(0);
         }

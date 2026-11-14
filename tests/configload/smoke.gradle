@@ -2,6 +2,7 @@
 // -PconfigMods=/path/to/mods runClient (or -PconfigAbsent runClient/runServer)
 allprojects {
     afterEvaluate {
+        apply from: file('tests/optionalmods/fixtures.gradle')
         def absent = providers.gradleProperty('configAbsent').isPresent()
         def failure = providers.gradleProperty('configFailure').isPresent()
         def checks = sourceSets.create('configSmoke') {
@@ -10,6 +11,7 @@ allprojects {
             compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
             runtimeClasspath = output + configurations.runtimeClasspath
         }
+        addFixtureMods(checks, absent ? [] : ['createcardboardthings'])
         def targets = [:]
         if (!absent) {
             def mods = file(providers.gradleProperty('configMods').get())
@@ -64,7 +66,14 @@ allprojects {
                 }
                 into(layout.buildDirectory.dir('config-smoke/fixtures/cardboard-classes'))
             }
-            tasks.named(checks.processResourcesTaskName) { from(cardboardClasses) }
+            tasks.named(checks.processResourcesTaskName) {
+                from(cardboardClasses)
+                doLast {
+                    file("${destinationDir}/META-INF/neoforge.mods.toml").setText(
+                        file('tests/configload/resources/META-INF/neoforge.mods.toml').getText('UTF-8') +
+                        '\n[[mods]]\nmodId="createcardboardthings"\nversion="1.0.2"\ndisplayName="Original cardboard config fixture"\n', 'UTF-8')
+                }
+            }
         }
         neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
         dependencies.add('localRuntime', files(tasks.named('jar')))
