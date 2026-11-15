@@ -54,6 +54,7 @@ public final class SpoutTests {
 
     @GameTest(template = "empty", timeoutTicks = 100)
     public static void spoutRecipeLookup(GameTestHelper helper) throws Exception {
+        if (!System.getProperty("powerfulSmoke.mode").equals("both")) { helper.succeed(); return; }
         helper.setBlock(new BlockPos(1, 1, 1), block("DEPOT"));
         helper.setBlock(new BlockPos(1, 3, 1), block("SPOUT"));
         Object depot = helper.getBlockEntity(new BlockPos(1, 1, 1));

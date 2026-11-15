@@ -5,11 +5,13 @@ allprojects {
         def baseline = providers.gradleProperty('powerfulBaseline').isPresent()
         def gameTests = providers.gradleProperty('powerfulGameTests').isPresent()
         def legacy = providers.gradleProperty('powerfulCreateJar').isPresent()
+        def stove = providers.gradleProperty('powerfulStove').isPresent()
         def mods = file(providers.gradleProperty('powerfulMods').get())
         def targets = [:]
         def patterns = [:]
         if (mode in ['both', 'powerful']) patterns += [powerfuljs: 'PowerfulJS-*.jar', kubejs: 'kubejs-neoforge-*.jar', rhino: 'rhino-*.jar']
         if (mode in ['both', 'create']) patterns.create = 'create-1.21.1-6.0.10*.jar'
+        if (stove) patterns.farmersdelight = 'FarmersDelight-*.jar'
         patterns.each { name, pattern ->
             def candidates = fileTree(mods) { include pattern }.files
             if (candidates.size() != 1) throw new GradleException("Expected one ${pattern}")
@@ -17,6 +19,8 @@ allprojects {
         }
         if (targets.create && legacy)
             targets.create = file(providers.gradleProperty('powerfulCreateJar').get())
+        if (stove && providers.gradleProperty('powerfulStoveJar').isPresent())
+            targets.farmersdelight = file(providers.gradleProperty('powerfulStoveJar').get())
         def createRuntime = targets.create
         if (legacy) {
             // Create 6.0.6's unrelated TestCommand mixin targets an older development
@@ -78,17 +82,18 @@ allprojects {
         neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
         dependencies.add('localRuntime', files(targets.findAll { key, value -> key != 'create' }.values()))
         if (createRuntime != null) dependencies.add('localRuntime', files(createRuntime))
-        dependencies.add('localRuntime', baseline ? files('build/libs/zinzincfix-1.0.10.jar') : files(tasks.named('jar')))
+        dependencies.add('localRuntime', baseline ? files(providers.gradleProperty('powerfulBaselineJar').getOrElse('build/libs/zinzincfix-1.0.10.jar')) : files(tasks.named('jar')))
         neoForge.mods { powerful_smoke { sourceSet(checks) } }
         ['client', 'server', 'gameTestServer'].each { name ->
             neoForge.runs.named(name) {
                 sourceSet = checks
-                gameDirectory = file("build/powerfuljs-smoke/${baseline ? 'baseline' : legacy ? 'legacy' : mode}-${name}")
+                gameDirectory = file("build/powerfuljs-smoke/${baseline ? 'baseline' : legacy ? 'legacy' : mode}${stove ? '-stove' : ''}${providers.gradleProperty('powerfulStoveJar').isPresent() ? '-legacy' : ''}-${name}")
                 systemProperty 'mixin.debug.export', 'true'
                 systemProperty 'mixin.debug.countInjections', 'true'
                 systemProperty 'powerfulSmoke.mode', mode
                 systemProperty 'powerfulSmoke.baseline', baseline.toString()
                 systemProperty 'powerfulSmoke.gameTests', gameTests.toString()
+                systemProperty 'powerfulSmoke.stove', stove.toString()
                 systemProperty 'neoforge.enabledGameTestNamespaces', 'powerful_smoke'
             }
         }

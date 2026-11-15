@@ -2,7 +2,17 @@
 
 Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
-面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，只修改 NeoForge 的客户端游戏事件入口。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](tests/optionalmods/README.md)。
+面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](tests/optionalmods/README.md)。
+
+## 1.0.12：启动黑屏与 PowerfulJS 炉灶接口兼容
+
+修复模组加载失败后，资源加载重试再次失败时卡在黑屏或最后一帧的问题。原版 `abortResourcePackRecovery()` 清除加载覆盖层并打开标题页，却没有设置 `gameLoadFinished`；渲染器因此不再绘制任何普通界面，NeoForge 的错误页也没有创建。Reimagined Intro 可以在此时开始计时，但其界面同样无法渲染。
+
+补丁仅在首次启动尚未完成、且加载器已有致命错误时接管该回退：允许界面渲染，并调用 NeoForge 原有错误页 / 崩溃报告流程。正常启动、开场动画、加载完成后的资源重载不受影响；失败后的事件总线保护继续生效。
+
+同时修复此次日志的首个故障：PowerfulJS 2.4.0 的 `StoveMixin` 引用 Farmer's Delight 旧炉灶字段，而 1.3.4 已把状态移到 `AbstractStoveBlockEntity` 并重命名。补丁将旧字段读取转到父类 accessor，槽位数取实际库存大小，保留炉灶的 PowerfulJS 配方缓存、进度控制及真实烹饪状态。不禁用该 Mixin，不复制状态，不修改第三方 JAR，也不向其他炉灶类型添加 PowerfulJS 行为。
+
+新版 API 按实际父类结构检测，旧版保持原路径。真实炉灶通过 29 项 GameTest，原有注液器通过 38 项回归。启动故障基线、开场动画、旧版与可选模组验证见 [启动测试](tests/startup/README.md)、[炉灶测试](tests/powerfuljs/README.md) 和 [排查报告](docs/startup-black-screen-2026-11-15.zh-CN.md)。
 
 ## 1.0.11：PowerfulJS / Create 注液器接口兼容
 

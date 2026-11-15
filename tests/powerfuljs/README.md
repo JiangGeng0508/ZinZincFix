@@ -73,3 +73,28 @@ All 1 required tests passed :)
 Create 6.0.6 的 `TestCommandMixin` 在当前开发映射下找不到旧 `TestCommand.runTest`。完整原 JAR 的首次尝试因此失败（`legacy-client.log`）；旧版测试任务生成隔离副本，仅移除该条无关的测试命令 Mixin，所有目标 class 字节码保持不变。该调整不进入发布补丁，也不修改下载文件。不能将该测试报告为旧版 Create 的全部功能通过。
 
 完整整合包还记录了独立的 `PowerfulJSProbePlugin` 初始化错误：PowerfulJS 2.4.0 的自动补全扩展使用旧 `probejs.lang.*` API，ProbeJS 8.0.3 已改为新的文档 API。本次处理的是 Create 启动冲突，不迁移这套独立的开发工具扩展；上述运行环境不加载 ProbeJS，不能据此声称该扩展也兼容或完整整合包已完全无错误。
+
+## 1.0.12：Farmer's Delight 炉灶迁移
+
+新增 `-PpowerfulStove` 加入原始 Farmer's Delight 1.3.4。使用 1.0.11 基线，检查异常链中确切的 `@Shadow field INVENTORY_SLOT_COUNT`，其他失败不能冒充成功复现。
+
+```powershell
+$mods = '-PpowerfulMods=E:/App/PCL/.minecraft/versions/Aeronautics/mods'
+.\gradlew.bat --no-configuration-cache -I tests/powerfuljs/smoke.gradle $mods -PpowerfulMode=powerful -PpowerfulStove -PpowerfulBaseline '-PpowerfulBaselineJar=build/libs/zinzincfix-1.0.11.jar' runClient
+.\gradlew.bat --no-configuration-cache -I tests/powerfuljs/smoke.gradle $mods -PpowerfulStove runClient
+.\gradlew.bat --no-configuration-cache -I tests/powerfuljs/smoke.gradle $mods -PpowerfulStove -PpowerfulGameTests runGameTestServer
+
+# 旧版完整原始 JAR，不修改 Mixin 元数据 / 字节码
+.\gradlew.bat --no-configuration-cache -I tests/powerfuljs/smoke.gradle $mods -PpowerfulMode=powerful -PpowerfulStove '-PpowerfulStoveJar=build/intro-analysis/FarmersDelight-1.21.1-1.2.11a.jar' -PpowerfulGameTests runGameTestServer
+
+# 只有 Farmer's Delight、只有 PowerfulJS、双方缺失，均检查客户端和服务端
+.\gradlew.bat --no-configuration-cache -I tests/powerfuljs/smoke.gradle $mods -PpowerfulMode=absent -PpowerfulStove runClient runServer
+.\gradlew.bat --no-configuration-cache -I tests/powerfuljs/smoke.gradle $mods -PpowerfulMode=powerful runClient runServer
+.\gradlew.bat --no-configuration-cache -I tests/powerfuljs/smoke.gradle $mods -PpowerfulMode=absent runClient runServer
+```
+
+旧版下载：[Farmer's Delight 1.2.11a](https://cdn.modrinth.com/data/R2OftAxM/versions/rOESN0jP/FarmersDelight-1.21.1-1.2.11a.jar)。新版父类检测为 true，旧版为 false；两者都执行同一组真实炉灶功能测试。
+
+炉灶 **29 项检查**：槽位数等于实际库存；读出的进度 / 总时长数组必须与原模组对象相同；空闲与运行状态；每个槽位的真实配方、缓存复读、物品变更和空槽；脚本进度写入后调用真实烹饪 tick，所有槽位实际加工完成；完成后缓存不残留旧配方。临时配方列表在 finally 中恢复。
+
+新版三模组组合同时运行炉灶 29 项和注液器 38 项，两项 GameTest 均通过。旧炉灶测试不加载 Create，因此注液器用例直接返回，只有炉灶执行功能断言。可选模组检查确认兼容标志没有错误启用。测试日志在 `build/intro-analysis/stove-*.txt`、`optional-*.txt`；完整整合包黑屏的机制与客户端错误页检查见 [启动回归](../startup/README.md)。

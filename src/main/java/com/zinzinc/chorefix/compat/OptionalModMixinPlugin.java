@@ -53,6 +53,19 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
+    private static boolean usesAbstractStove() {
+        if (!loaded("farmersdelight") || !loaded("powerfuljs")) return false;
+        var file = LoadingModList.get().getModFileById("farmersdelight").getFile();
+        var path = file.findResource("vectorwing/farmersdelight/common/block/entity/StoveBlockEntity.class");
+        try (var input = Files.newInputStream(path)) {
+            var node = new ClassNode();
+            new ClassReader(input).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return "vectorwing/farmersdelight/common/block/entity/AbstractStoveBlockEntity".equals(node.superName);
+        } catch (IOException e) {
+            throw new IllegalStateException("ZinZincFix could not inspect Farmer's Delight's stove API", e);
+        }
+    }
+
     @Override
     public void onLoad(String mixinPackage) {
         // Coremod's Nashorn sandbox cannot access LoadingModList. Publish the
@@ -64,12 +77,15 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             publishFlag(flag, loaded(id));
         }
         publishFlag("zinzincfix.compat.createSizedFluids", usesSizedFluidIngredients());
+        publishFlag("zinzincfix.compat.abstractStove", usesAbstractStove());
     }
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (!mixinClassName.startsWith(MIXIN_ROOT)) return false;
         String relative = mixinClassName.substring(MIXIN_ROOT.length());
+        if (relative.equals("farmersdelight.AbstractStoveAccessor"))
+            return Boolean.getBoolean("zinzincfix.compat.abstractStove");
         int separator = relative.lastIndexOf('.');
         if (separator < 0) return false;
         String modId = MODS.get(relative.substring(0, separator));

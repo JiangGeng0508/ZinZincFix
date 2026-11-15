@@ -31,7 +31,7 @@ authors="zinzinc"
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-Compatibility fixes for the ZinZinc modpack. Adapts PowerfulJS spout recipe lookup to Create's sized fluid ingredient API. Prevents client game events from cascading into unloaded configs after mod loading fails. Fixes Create Grappling Hooks model loading, premature config access in Wakes, TaCZ, AppleSkin, CoroUtil, Curios, ForgeEndertech, CreateCardboardThings and Particular, the Northstar/Spelunkery ice mixin conflict, Ponderer/Create Simulated Ponder scaling, Deployer/Fluid Logistics panel picking including strict overwrite declarations, and Moonlight/Supplementaries cartography icon ticks. Skips irrelevant chunk sections during Simulated Coasters bearing scans. Caches AliveCombat interaction method checks and reduces redundant Subtle Effects biome queries.
+Compatibility fixes for the ZinZinc modpack. Restores the mod loading error screen after startup resource recovery fails. Adapts PowerfulJS to Farmer's Delight's inherited stove state and Create's sized fluid ingredient API. Prevents client game events from cascading into unloaded configs after mod loading fails. Fixes Create Grappling Hooks model loading, premature config access in Wakes, TaCZ, AppleSkin, CoroUtil, Curios, ForgeEndertech, CreateCardboardThings and Particular, the Northstar/Spelunkery ice mixin conflict, Ponderer/Create Simulated Ponder scaling, Deployer/Fluid Logistics panel picking including strict overwrite declarations, and Moonlight/Supplementaries cartography icon ticks. Skips irrelevant chunk sections during Simulated Coasters bearing scans. Caches AliveCombat interaction method checks and reduces redundant Subtle Effects biome queries.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.
@@ -43,6 +43,9 @@ config="${mod_id}.simulatedcoasters.mixins.json"
 
 [[mixins]]
 config="${mod_id}.lifecycle.mixins.json"
+
+[[mixins]]
+config="${mod_id}.powerfuljs.mixins.json"
 
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg

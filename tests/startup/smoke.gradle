@@ -1,0 +1,69 @@
+// Isolated client: intentional registration failure plus a shader reload failure.
+allprojects {
+    afterEvaluate {
+        def baseline = providers.gradleProperty('startupBaseline').isPresent()
+        def healthy = providers.gradleProperty('startupHealthy').isPresent()
+        def intro = providers.gradleProperty('startupIntro').isPresent()
+        def normalFailure = providers.gradleProperty('startupNormalFailure').isPresent()
+        def checks = sourceSets.create('startupSmoke') {
+            java.srcDir('tests/startup/src')
+            resources.srcDir('tests/startup/resources')
+            compileClasspath += sourceSets.main.compileClasspath
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        if (intro) {
+            def original = file(providers.gradleProperty('startupIntro').get())
+            def curated = layout.buildDirectory.file('startup-smoke/fixtures/intro.jar')
+            def fixture = tasks.register('prepareStartupIntro') {
+                inputs.file(original)
+                outputs.file(curated)
+                doLast {
+                    def out = curated.get().asFile
+                    out.parentFile.mkdirs()
+                    new java.util.zip.ZipFile(original).withCloseable { input ->
+                        new java.util.zip.ZipOutputStream(new FileOutputStream(out)).withCloseable { output ->
+                            input.entries().each { entry ->
+                                if (!entry.directory) {
+                                    def bytes = input.getInputStream(entry).bytes
+                                    // Original classes target Java 21 (major 65), but its mixin
+                                    // metadata requests JAVA_25. Adapt only metadata for this Java 21 harness.
+                                    if (entry.name.endsWith('.mixins.json'))
+                                        bytes = new String(bytes, 'UTF-8').replace('JAVA_25', 'JAVA_21').getBytes('UTF-8')
+                                    output.putNextEntry(new java.util.zip.ZipEntry(entry.name))
+                                    output.write(bytes)
+                                    output.closeEntry()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            dependencies.add('localRuntime', files(fixture))
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        dependencies.add('localRuntime', baseline ? files('build/libs/zinzincfix-1.0.11.jar') : files(tasks.named('jar')))
+        neoForge.mods { startup_smoke { sourceSet(checks) } }
+        def directory = file("build/startup-smoke/${baseline ? 'baseline' : 'patched'}-${healthy ? 'healthy' : normalFailure ? 'normal-failure' : 'recovery'}-${intro ? 'intro' : 'vanilla'}")
+        def prepare = tasks.register('prepareStartupOptions') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nresourcePacks:["vanilla","file/startup-test"]\n', 'UTF-8')
+                def pack = new File(directory, 'resourcepacks/startup-test')
+                pack.mkdirs()
+                new File(pack, 'pack.mcmeta').setText('{"pack":{"pack_format":34,"description":"Startup recovery test"}}', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = checks
+            gameDirectory = directory
+            systemProperty 'startupSmoke.baseline', baseline.toString()
+            systemProperty 'startupSmoke.healthy', healthy.toString()
+            systemProperty 'startupSmoke.intro', intro.toString()
+            systemProperty 'startupSmoke.reloadFailure', (!healthy && !normalFailure).toString()
+            // Intro deliberately has optional injections for alternate logo signatures.
+            // countInjections would incorrectly enforce its default expect=1 on require=0.
+            systemProperty 'mixin.debug.countInjections', (!intro).toString()
+        }
+    }
+}

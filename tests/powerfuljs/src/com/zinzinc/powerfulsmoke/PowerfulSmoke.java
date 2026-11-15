@@ -32,6 +32,16 @@ public final class PowerfulSmoke {
                 } else if (Boolean.getBoolean("zinzincfix.compat.createSizedFluids")) {
                     throw new AssertionError("Fluid patch enabled without both mods");
                 }
+                if (Boolean.getBoolean("powerfulSmoke.stove") && (mode.equals("both") || mode.equals("powerful"))) {
+                    var stove = Class.forName("vectorwing.farmersdelight.common.block.entity.StoveBlockEntity");
+                    boolean inherited = stove.getSuperclass().getSimpleName().equals("AbstractStoveBlockEntity");
+                    if (inherited != Boolean.getBoolean("zinzincfix.compat.abstractStove"))
+                        throw new AssertionError("Stove API detection disagrees with loaded class");
+                    stove.getMethod("pjs$getRunningRecipe");
+                    stove.getMethod("pjs$getProgress");
+                } else if (Boolean.getBoolean("zinzincfix.compat.abstractStove")) {
+                    throw new AssertionError("Stove patch enabled without optional pair");
+                }
                 System.out.println("POWERFUL LOAD PASS: " + mode + "; original mods constructed and registered");
                 if (!Boolean.getBoolean("powerfulSmoke.gameTests")) finish(0);
             } catch (Throwable failure) { failure.printStackTrace(); finish(1); }
@@ -46,6 +56,16 @@ public final class PowerfulSmoke {
             }
             return false;
         });
+        boolean oldStoveMissing = ModLoader.getLoadingErrors().stream().anyMatch(issue -> {
+            for (Throwable cause = issue.cause(); cause != null; cause = cause.getCause()) {
+                if (String.valueOf(cause.getMessage()).contains("@Shadow field INVENTORY_SLOT_COUNT")) return true;
+            }
+            return false;
+        });
+        if (Boolean.getBoolean("powerfulSmoke.baseline") && Boolean.getBoolean("powerfulSmoke.stove") && oldStoveMissing) {
+            System.out.println("POWERFUL STOVE BASELINE PASS: original StoveMixin reproduced missing INVENTORY_SLOT_COUNT");
+            finish(0);
+        }
         if (Boolean.getBoolean("powerfulSmoke.baseline") && oldFluidMissing) {
             System.out.println("POWERFUL BASELINE PASS: original SpoutMixin reproduced missing Create FluidIngredient");
             finish(0);

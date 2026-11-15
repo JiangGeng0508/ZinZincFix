@@ -2,5 +2,6 @@
   "northstar_ice_priority": "coremods/northstar_ice_priority.js",
   "ponder_scale_compat": "coremods/ponder_scale_compat.js",
   "composable_function_overrides": "coremods/composable_function_overrides.js",
-  "powerfuljs_create_fluids": "coremods/powerfuljs_create_fluids.js"
+  "powerfuljs_create_fluids": "coremods/powerfuljs_create_fluids.js",
+  "powerfuljs_stove": "coremods/powerfuljs_stove.js"
 }
