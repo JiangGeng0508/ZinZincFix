@@ -19,6 +19,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.curios", "curios"),
             Map.entry("client.forgeendertech", "forgeendertech"),
             Map.entry("client.createcardboardthings", "createcardboardthings"),
+            Map.entry("client.particular", "particular"),
             Map.entry("client.alivecombat", "alivecombat"),
             Map.entry("client.subtleeffects", "subtle_effects"),
             Map.entry("simulatedcoasters", "simulatedcoasters"));

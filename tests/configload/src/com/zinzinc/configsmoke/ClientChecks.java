@@ -10,6 +10,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.network.chat.Component;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.BusBuilder;
+import net.neoforged.bus.api.Event;
+import com.zinzinc.chorefix.client.LoadingGuardEventBus;
 import net.neoforged.fml.ModLoader;
 import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -34,8 +37,16 @@ public final class ClientChecks {
     static final String CURIOS = "top.theillusivec4.curios.client.gui.GuiEventHandler";
     static final String DEV_INFO = "com.endertech.minecraft.forge.client.DevInfo";
     static final String CARDBOARD = "net.chaolux.createcardboardthings.client.sound.CardboardJukeboxEvents";
-    static int checks, ticks;
-    static boolean ran;
+    static final String SHAKE = "com.leclowndu93150.particular.utils.ScreenShake";
+    static int checks;
+    static boolean ran, loadedChecks;
+    static int gameCallbacks;
+
+    public static final class EarlyCustomEvent extends Event {}
+
+    static ModConfigSpec particularSpec() throws Exception {
+        return (ModConfigSpec) target("com.leclowndu93150.particular.ParticularConfig").getField("COMMON_SPEC").get(null);
+    }
 
     static void check(boolean condition, String message) {
         checks++;
@@ -111,6 +122,7 @@ public final class ClientChecks {
         unloadedInputs();
         check(!cardboardSpec().isLoaded(), "Expected unloaded cardboard COMMON config");
         cardboardSounds(true);
+        ParticularChecks.unloaded();
         screenAndKeyGuards(true);
         check(needsCoroInit(), "CoroUtil should still need initial synchronization");
         callCoro();
@@ -142,43 +154,80 @@ public final class ClientChecks {
 
     public static void register() throws Exception {
         NeoForge.EVENT_BUS.register(target(CARDBOARD));
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ClientTickEvent.Post event) -> {
-            if (ran) return;
-            try {
-                if (Boolean.getBoolean("configSmoke.failure")) {
-                    check(ModLoader.hasErrors(), "Expected registry failure");
-                    check(needsCoroInit(), "Failure tick consumed CoroUtil initialization");
-                    SoundInstance sound = new SimpleSoundInstance(ResourceLocation.parse("minecraft:music.menu"), SoundSource.MUSIC,
-                            1.0f, 1.0f, RandomSource.create(), false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true);
-                    var soundEvent = new PlaySoundEvent(null, sound);
-                    NeoForge.EVENT_BUS.post(soundEvent);
-                    check(soundEvent.getSound() == sound, "Loading-error menu music changed");
-                    if (++ticks >= 5) {
-                        check(!taczSpec().isLoaded() && !appleSpec().isLoaded(), "Registry failure should precede config loading");
-                        System.out.println("CONFIG FAILURE PASS: loading error screen reached; five event-bus tick posts after registry rollback without secondary config errors");
-                        finish(0);
-                    }
-                }
-            } catch (Throwable failure) {
-                failure.printStackTrace(); finish(1);
-            }
+        check(NeoForge.EVENT_BUS instanceof LoadingGuardEventBus, "Missing client game-bus guard");
+        NeoForge.EVENT_BUS.addListener(EarlyCustomEvent.class, event -> gameCallbacks++);
+        NeoForge.EVENT_BUS.post(new EarlyCustomEvent());
+        check(gameCallbacks == 0, "Guard started a stopped bus");
+        NeoForge.EVENT_BUS.start(); // Same early start as Placebo, while loading is still healthy.
+        NeoForge.EVENT_BUS.post(new EarlyCustomEvent());
+        check(gameCallbacks == 1, "Healthy early custom event was lost");
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ClientTickEvent.Pre.class, event -> {
+            gameCallbacks++;
+            // Deliberately unguarded, representing an arbitrary newly added mod.
+            if (!loadedChecks) throw new AssertionError("Early tick reached an unguarded mod");
         });
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ScreenEvent.Init.Post.class, event -> gameCallbacks++);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, PlaySoundEvent.class, event -> gameCallbacks++);
     }
 
     public static void afterFrame() {
-        if (Boolean.getBoolean("configSmoke.failure") && Minecraft.getInstance().screen instanceof LoadingErrorScreen) {
-            // NeoForge normally leaves the game bus stopped after registry failure.
-            // Reproduce the full modpack's prematurely active bus on the render thread.
-            NeoForge.EVENT_BUS.start();
-            for (int i = 0; i < 5; i++) NeoForge.EVENT_BUS.post(new ClientTickEvent.Post());
-        }
+        if (ran) return;
+        try {
+            if (Boolean.getBoolean("configSmoke.failure") && Minecraft.getInstance().screen instanceof LoadingErrorScreen) {
+                ran = true;
+                check(ModLoader.hasErrors(), "Expected fatal loading issue");
+                int before = gameCallbacks;
+                for (int i = 0; i < 5; i++) {
+                    NeoForge.EVENT_BUS.start(); // A later start must not reopen failed dispatch.
+                    NeoForge.EVENT_BUS.post(new ClientTickEvent.Pre());
+                    NeoForge.EVENT_BUS.post(new ClientTickEvent.Post());
+                    NeoForge.EVENT_BUS.post(new EarlyCustomEvent());
+                    NeoForge.EVENT_BUS.post(EventPriority.HIGHEST, new EarlyCustomEvent());
+                    NeoForge.EVENT_BUS.post(new ScreenEvent.Init.Post(Minecraft.getInstance().screen,
+                            new ArrayList<>(), listener -> {}, listener -> {}));
+                    SoundInstance sound = ParticularChecks.sound(SoundSource.MUSIC, true);
+                    var event = new PlaySoundEvent(null, sound);
+                    check(NeoForge.EVENT_BUS.post(event) == event && event.getSound() == sound, "Suppressed event was mutated");
+                    // This bypasses the event bus, just like Particular's SoundEngine mixin.
+                    target(SHAKE).getMethod("onSound", SoundInstance.class).invoke(null, sound);
+                    Minecraft.getInstance().getSoundManager().play(sound);
+                }
+                check(gameCallbacks == before && before == 1, "Failed loading dispatched game callbacks");
+                check(needsCoroInit(), "Failure consumed CoroUtil initialization");
+                check(!taczSpec().isLoaded() && !appleSpec().isLoaded() && !particularSpec().isLoaded(), "Failure loaded configs");
+                // An independent bus still dispatches; config reads still fail instead of returning defaults.
+                var independent = BusBuilder.builder().build();
+                independent.addListener(EarlyCustomEvent.class, event -> { throw new IllegalStateException("control bus"); });
+                try {
+                    independent.post(new EarlyCustomEvent());
+                    throw new AssertionError("Independent bus swallowed failure");
+                } catch (IllegalStateException expected) { check(expected.getMessage().equals("control bus"), "Wrong control failure"); }
+                ParticularChecks.unloaded();
+                System.out.println("CONFIG FAILURE PASS: original loading error screen; repeated tick/screen/sound/custom events quarantined; direct Particular sound safe");
+                finish(0);
+            } else if (Boolean.getBoolean("configSmoke.complete") && loadedChecks && Minecraft.getInstance().isGameLoadFinished()) {
+                ran = true;
+                check(!ModLoader.hasErrors(), "Normal loading failed");
+                check(ModLoader.getLoadingWarnings().stream().anyMatch(issue -> issue.translationKey().equals("CONFIG SMOKE: harmless warning")),
+                        "Expected harmless loading warning");
+                check(field(LoadingGuardEventBus.class, "loadingSucceeded").getBoolean(NeoForge.EVENT_BUS), "Successful loader transition did not release guard");
+                int before = gameCallbacks;
+                NeoForge.EVENT_BUS.post(new EarlyCustomEvent());
+                check(gameCallbacks == before + 1, "Post-loading bus is blocked");
+                System.out.println("CONFIG COMPLETE PASS: actual successful client loading with warning releases event guard");
+                finish(0);
+            }
+        } catch (Throwable failure) { failure.printStackTrace(); finish(1); }
     }
 
     public static void loadedPhase() {
         try {
             loaded();
+            BusChecks.healthy();
+            ParticularChecks.loaded();
+            loadedChecks = true;
             System.out.println("CONFIG PRESENT PASS: " + checks + " checks against original mod bytecode");
-            finish(0);
+            if (!Boolean.getBoolean("configSmoke.complete")) finish(0);
         } catch (Throwable failure) { failure.printStackTrace(); finish(1); }
     }
 
@@ -299,11 +348,11 @@ public final class ClientChecks {
     static final class OriginalLoader extends ClassLoader {
         OriginalLoader() { super(ClientChecks.class.getClassLoader()); }
         @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (!List.of(CRAWL, AIM, HUD, CURIOS, DEV_INFO, CARDBOARD).contains(name)
+            if (!List.of(CRAWL, AIM, HUD, CURIOS, DEV_INFO, CARDBOARD, SHAKE).contains(name) && !name.startsWith(SHAKE + "$")
                     && !name.startsWith(HUD + "$") && !name.startsWith(DEV_INFO + "$")) return super.loadClass(name, resolve);
             var loaded = findLoadedClass(name);
             if (loaded == null) {
-                String mod = name.equals(CARDBOARD) ? "cardboard" : name.startsWith(HUD) ? "appleskin" : name.startsWith(CURIOS) ? "curios"
+                String mod = name.startsWith(SHAKE) ? "particular" : name.equals(CARDBOARD) ? "cardboard" : name.startsWith(HUD) ? "appleskin" : name.startsWith(CURIOS) ? "curios"
                         : name.startsWith(DEV_INFO) ? "forgeendertech" : "tacz";
                 String jar = System.getProperty("configSmoke." + mod + "Jar");
                 try (var zip = new ZipFile(Path.of(jar).toFile())) {

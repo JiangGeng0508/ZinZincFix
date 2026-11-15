@@ -4,7 +4,8 @@ allprojects {
     afterEvaluate {
         apply from: file('tests/optionalmods/fixtures.gradle')
         def absent = providers.gradleProperty('configAbsent').isPresent()
-        def failure = providers.gradleProperty('configFailure').isPresent()
+        def constructionFailure = providers.gradleProperty('configConstructionFailure').isPresent()
+        def failure = providers.gradleProperty('configFailure').isPresent() || constructionFailure
         def checks = sourceSets.create('configSmoke') {
             java.srcDir('tests/configload/src')
             resources.srcDir('tests/configload/resources')
@@ -16,7 +17,8 @@ allprojects {
         if (!absent) {
             def mods = file(providers.gradleProperty('configMods').get())
             ['tacz': 'tacz-neoforge-*.jar', 'coroutil': 'coroutil-*.jar', 'appleskin': 'appleskin-*.jar',
-             'curios': 'curios-neoforge-*.jar', 'forgeendertech': 'ForgeEndertech-*.jar'].each { name, pattern ->
+             'curios': 'curios-neoforge-*.jar', 'forgeendertech': 'ForgeEndertech-*.jar',
+             'particular': 'particular-*.jar'].each { name, pattern ->
                 def candidates = fileTree(mods) { include pattern }.files
                 if (candidates.size() != 1) throw new GradleException("Expected one ${pattern} in ${mods}")
                 targets[name] = candidates.first()
@@ -81,11 +83,13 @@ allprojects {
         ['client', 'server'].each { name ->
             neoForge.runs.named(name) {
                 sourceSet = checks
-                gameDirectory = file("build/config-smoke/${absent ? 'absent' : failure ? 'failure' : 'present'}-${name}")
+                gameDirectory = file("build/config-smoke/${absent ? 'absent' : constructionFailure ? 'construction-failure' : failure ? 'failure' : 'present'}-${name}")
                 systemProperty 'mixin.debug.export', 'true'
                 systemProperty 'mixin.debug.countInjections', 'true'
                 systemProperty 'configSmoke.absent', absent.toString()
                 systemProperty 'configSmoke.failure', failure.toString()
+                systemProperty 'configSmoke.constructionFailure', constructionFailure.toString()
+                systemProperty 'configSmoke.complete', providers.gradleProperty('configComplete').isPresent().toString()
                 targets.each { key, value -> systemProperty "configSmoke.${key}Jar", value.absolutePath }
             }
         }

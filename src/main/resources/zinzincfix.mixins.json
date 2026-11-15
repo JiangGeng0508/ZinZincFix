@@ -16,6 +16,8 @@
     "forgeendertech.DevInfoMixin",
     "createcardboardthings.ConfigAccessor",
     "createcardboardthings.CardboardJukeboxEventsMixin",
+    "particular.ParticularConfigAccessor",
+    "particular.ScreenShakeMixin",
     "alivecombat.PassHandlerMixin",
     "subtleeffects.FireflyManagerMixin",
     "subtleeffects.BiomeEffectsManagerMixin"
