@@ -3,8 +3,11 @@ package com.zinzinc.chorefix.compat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.io.IOException;
+import java.nio.file.Files;
 
 import net.neoforged.fml.loading.LoadingModList;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -29,19 +32,38 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         return mods != null && mods.getModFileById(modId) != null;
     }
 
+    private static void publishFlag(String key, boolean enabled) {
+        System.setProperty(key, Boolean.toString(enabled));
+        // Coremods 7.0.3 resolves coremod.<key> to a second property name.
+        System.setProperty("coremod." + key, key);
+    }
+
+    private static boolean usesSizedFluidIngredients() {
+        if (!loaded("create") || !loaded("powerfuljs")) return false;
+        // Inspect the discovered file without loading Create classes during Mixin preparation.
+        var file = LoadingModList.get().getModFileById("create").getFile();
+        var path = file.findResource("com/simibubi/create/content/fluids/transfer/FillingRecipe.class");
+        try (var input = Files.newInputStream(path)) {
+            var node = new ClassNode();
+            new ClassReader(input).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return node.methods.stream().anyMatch(method -> method.name.equals("getRequiredFluid")
+                    && method.desc.equals("()Lnet/neoforged/neoforge/fluids/crafting/SizedFluidIngredient;"));
+        } catch (IOException e) {
+            throw new IllegalStateException("ZinZincFix could not inspect Create's filling recipe API", e);
+        }
+    }
+
     @Override
     public void onLoad(String mixinPackage) {
         // Coremod's Nashorn sandbox cannot access LoadingModList. Publish the
         // discovered IDs here, before Mixin prepares classes or transforms targets.
         // Transformers check these flags at execution time and default to inactive.
         for (String id : List.of("northstar", "spelunkery", "ponderer", "simulated",
-                "create", "deployer", "fluidlogistics", "moonlight")) {
+                "create", "deployer", "fluidlogistics", "moonlight", "powerfuljs")) {
             String flag = "zinzincfix.mod." + id;
-            System.setProperty(flag, Boolean.toString(loaded(id)));
-            // Coremods 7.0.3 getSystemPropertyFlag resolves coremod.<key> to
-            // another property name, then calls Boolean.getBoolean on that name.
-            System.setProperty("coremod." + flag, flag);
+            publishFlag(flag, loaded(id));
         }
+        publishFlag("zinzincfix.compat.createSizedFluids", usesSizedFluidIngredients());
     }
 
     @Override

@@ -4,6 +4,16 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，只修改 NeoForge 的客户端游戏事件入口。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](tests/optionalmods/README.md)。
 
+## 1.0.11：PowerfulJS / Create 注液器接口兼容
+
+修复 PowerfulJS 2.4.0 与 Create 6.0.10 组合的 `SpoutMixin` 启动失败。PowerfulJS 仍引用旧的 Create `FluidIngredient`，当前 `FillingRecipe.getRequiredFluid()` 已返回 NeoForge `SizedFluidIngredient`。
+
+Coremod 在 Mixin 准备前适配这两个调用，并使用 `ingredient().test(stack)` 保留原先只匹配流体、不检查剩余数量的运行配方查询。进度接口、配方筛选、缓存及 Create 实际加工逻辑保持原样。不会把引用改到仅用于读取旧配方格式的 `FluidIngredientOld`。
+
+仅 Create / PowerfulJS 都存在、实际 Create 方法返回新类型、PowerfulJS 仍有旧调用时转换；客户端与服务端适用，不修改第三方 JAR。旧 API 和已经迁移的新代码不重复转换。
+
+原始组合已复现相同缺类崩溃；修复后真实模组构造 / 注册通过，隔离 GameTest 世界中的注液器 / 置物台通过 38 项配方、流体、标签、数据组件和进度检查。旧版 Create 与缺少模组的验证、开发映射适配及 ProbeJS 扩展边界见 [PowerfulJS 测试说明](tests/powerfuljs/README.md)。
+
 ## 1.0.10：客户端加载失败后的配置连锁崩溃
 
 2026-11-15 的四份客户端崩溃先后指向 Screenshot Viewer 1.3.4、RMH 1.1.2、Particular 1.6.1。它们读取配置前，模组加载已经失败，CLIENT / COMMON 配置未能加载；删除配置文件或逐个移除最后报错的模组不能解决这条链路。
@@ -12,7 +22,7 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 - 加载仍正常时完整转发事件，保留 Placebo 等模组的早期自定义事件。正常加载完成后走快速路径；仅有警告不会阻止派发。模组生命周期总线、专用服务端和其他独立总线不受此保护影响。
 - Particular 的声音抖动通过 Mixin 直接进入 `SoundEngine`，绕过事件总线。额外在 `ScreenShake.onSound/update` 入口检查 COMMON 配置；未加载时清空残留抖动和偏移，加载后保留原有声音筛选、强度和镜头计算。播放声音本身继续执行。
 
-没有全局捕获配置异常、返回默认配置或提前读取 TOML；原始启动错误仍需要修复。最新日志的原始问题是 **PowerfulJS 2.4.0 引用当前 Create JAR 不存在的 `com.simibubi.create.foundation.fluid.FluidIngredient`**，需要匹配兼容版本。本补丁未修改这些模组的 API 或整合包文件。
+没有全局捕获配置异常、返回默认配置或提前读取 TOML。此次原始问题是 **PowerfulJS 2.4.0 引用当前 Create JAR 不存在的 `com.simibubi.create.foundation.fluid.FluidIngredient`**；后续 1.0.11 已加入上述接口适配。配置保护本身不替代原始兼容问题的修复。
 
 保护的边界是“加载失败后的游戏事件”及已确认的直接回调；任意模组在构造函数、静态初始化或其他直接 Mixin 路径提前读取配置，仍应修复其调用时机，不能保证未来所有模组都不会再犯同类错误。原因、验证和边界见 [本次排查报告](docs/config-loading-audit-2026-11-15.zh-CN.md) 与 [回归测试](tests/configload/README.md)。
 

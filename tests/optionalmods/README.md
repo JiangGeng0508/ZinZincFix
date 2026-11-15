@@ -13,6 +13,7 @@ Coremod 的 Nashorn 沙箱不允许直接引用 `LoadingModList`。Plugin 在配
 | 抓钩模型注册 | `addon_gancho` 存在 |
 | Northstar 冰块优先级 | `northstar` 和 `spelunkery` 同时存在 |
 | Ponderer 缩放、Simulated 反算 | `ponderer` / `simulated` 各自存在 |
+| PowerfulJS 注液器流体接口 | `powerfuljs`、`create` 同时存在，且实际 Create 使用 `SizedFluidIngredient` API |
 | Create 取物转发方法 | `create` 存在，且 `deployer` / `fluidlogistics` 至少一个存在 |
 | Deployer 注入、Fluid Logistics 覆盖注解 | `create` 和各自模组同时存在 |
 | 原版制图台转发方法、Moonlight 图标 tick | `moonlight` 存在 |
