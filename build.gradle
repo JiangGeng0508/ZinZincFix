@@ -144,6 +144,31 @@ dependencies {
     // http://www.gradle.org/docs/current/userguide/dependency_management.html
 }
 
+// Standalone launcher helper. Neither these classes nor its libraries enter the mod JAR.
+configurations { prelaunchLibraries }
+dependencies {
+    prelaunchLibraries 'com.electronwill.night-config:toml:3.8.3'
+    prelaunchLibraries 'org.ow2.asm:asm-tree:9.8'
+}
+def prelaunch = sourceSets.create('prelaunch') {
+    java.srcDir('tools/prelaunch/src')
+    compileClasspath = configurations.prelaunchLibraries
+}
+def prelaunchBootstrap = sourceSets.create('prelaunchBootstrap') {
+    java.srcDir('tools/prelaunch/bootstrap')
+}
+tasks.named(prelaunchBootstrap.compileJavaTaskName, JavaCompile) { options.release = 8 }
+def prelaunchJar = tasks.register('prelaunchJar', Jar) {
+    archiveFileName = 'zinzincfix-prelaunch.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest { attributes('Main-Class': 'com.zinzinc.prelaunch.Prelaunch') }
+    from(prelaunch.output, prelaunchBootstrap.output)
+    from({ configurations.prelaunchLibraries.collect { zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF', 'module-info.class', 'META-INF/versions/**/module-info.class'
+    }
+}
+tasks.named('build') { dependsOn(prelaunchJar) }
+
 // This block of code expands all declared replace properties in the specified resource targets.
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

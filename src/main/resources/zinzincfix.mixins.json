@@ -20,7 +20,13 @@
     "particular.ScreenShakeMixin",
     "alivecombat.PassHandlerMixin",
     "subtleeffects.FireflyManagerMixin",
-    "subtleeffects.BiomeEffectsManagerMixin"
+    "subtleeffects.BiomeEffectsManagerMixin",
+    "replaymod.PacketListenerMixin",
+    "replaymod.GuiRecordingControlsMixin",
+    "replaymod.ReplayFilesServiceMixin",
+    "replaymod.RestoreReplayGuiAccessor",
+    "replaymod.RecoveryPanelRenderMixin",
+    "sodiumdynamiclights.SodiumDynamicLightsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -15,6 +15,8 @@ import sun.misc.Unsafe;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -34,7 +36,7 @@ public final class CoastersSmoke {
                 throw new AssertionError("Optional target unexpectedly present");
             } catch (ClassNotFoundException expected) {
                 System.out.println("COASTERS ABSENT PASS: packaged patch loads without Simulated Coasters or Sable");
-                System.exit(0);
+                finishSuccess();
             }
         }
 
@@ -42,8 +44,9 @@ public final class CoastersSmoke {
         // Define the same original JAR bytes without ModLauncher's transformers.
         // This gives an independent baseline without duplicating the algorithm.
         var baseline = new Scanner(Class.forName(SCANNER, true, new OriginalLoader(getClass().getClassLoader())));
-        check(Arrays.stream(patched.type.getDeclaredMethods()).anyMatch(m -> m.getName().contains("skipSectionsWithoutBearing")),
-                "Mixin not applied to the scanner");
+        boolean nativeScan = Boolean.getBoolean("coasters.native");
+        check(Arrays.stream(patched.type.getDeclaredMethods()).anyMatch(m -> m.getName().contains("skipSectionsWithoutBearing")) == !nativeScan,
+                "Legacy optimization activation did not match scanner implementation");
         check(Arrays.stream(baseline.type.getDeclaredMethods()).noneMatch(m -> m.getName().contains("skipSectionsWithoutBearing")),
                 "Baseline must not contain the patch");
 
@@ -123,11 +126,17 @@ public final class CoastersSmoke {
             resetReads(ship);
             if (callback) patched.cells(ship, TARGET); else patched.scan(ship, TARGET);
             long after = reads(ship);
-            check(before == 128L * 4096 && after == 4096, "Unexpected scan work: " + before + " -> " + after);
+            check(before == (nativeScan ? 4096 : 128L * 4096) && after == 4096, "Unexpected scan work: " + before + " -> " + after);
             System.out.println("COASTERS WORK " + (callback ? "forEachBearingWorldCell" : "scanBearingCells")
-                    + ": " + before + " -> " + after + " block reads (99.21875% fewer)");
+                    + ": " + before + " -> " + after + " block reads"
+                    + (nativeScan ? " (upstream palette optimization preserved)" : " (99.21875% fewer)"));
         }
         System.out.println("COASTERS PRESENT PASS: " + checks + " checks; original bytecode agrees on positions, count, representative, order and mutations");
+        finishSuccess();
+    }
+
+    private static void finishSuccess() throws IOException {
+        Files.writeString(Path.of("coasters-pass.txt"), "PASS");
         System.exit(0);
     }
 

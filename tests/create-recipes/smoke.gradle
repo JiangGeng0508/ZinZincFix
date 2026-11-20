@@ -1,0 +1,38 @@
+// --no-configuration-cache -I tests/create-recipes/smoke.gradle -PrecipeMods=<mods> runServer
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('recipeMods').get())
+        def baseline = providers.gradleProperty('recipeBaseline').isPresent()
+        def targets = ['create-1.21.1-6.0.10*.jar', 'kubejs-create-*.jar', 'kubejs-neoforge-*.jar', 'rhino-*.jar'].collect { pattern ->
+            def candidates = fileTree(mods) { include pattern }.files
+            if (candidates.size() != 1) throw new GradleException("Expected one ${pattern}")
+            candidates.first()
+        }
+        def probe = sourceSets.create('recipeSmoke') {
+            java.srcDir('tests/create-recipes/src')
+            resources.srcDir('tests/create-recipes/resources')
+            compileClasspath += sourceSets.main.compileClasspath
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        dependencies.add('localRuntime', files(targets))
+        dependencies.add('localRuntime', baseline ? files('build/libs/zinzincfix-1.0.16.jar') : files(tasks.named('jar')))
+        neoForge.mods { recipe_smoke { sourceSet(probe) } }
+        def directory = file("build/create-recipes-smoke/${baseline ? 'baseline' : 'patched'}")
+        def prepare = tasks.register('prepareRecipeSmoke') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'eula.txt').setText('eula=true\n', 'UTF-8')
+                new File(directory, 'server.properties').setText('online-mode=false\nserver-port=0\nlevel-name=test-world\nlevel-type=minecraft:flat\ngenerator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:stone","height":2}],"biome":"minecraft:plains"}\ngenerate-structures=false\nspawn-protection=0\n', 'UTF-8')
+                copy { from('tests/create-recipes/scripts'); into(new File(directory, 'kubejs/server_scripts')) }
+            }
+        }
+        neoForge.runs.named('server') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'recipeSmoke.baseline', baseline.toString()
+            systemProperty 'mixin.debug.export', 'true'
+        }
+        tasks.named('runServer') { dependsOn(prepare) }
+    }
+}

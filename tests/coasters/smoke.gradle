@@ -4,6 +4,7 @@ allprojects {
     afterEvaluate {
         apply from: file('tests/optionalmods/fixtures.gradle')
         def absent = providers.gradleProperty('coastersAbsent').isPresent()
+        def nativeScan = providers.gradleProperty('coastersNative').isPresent()
         def testSourceSet = sourceSets.create(absent ? 'coastersAbsent' : 'coastersSmoke') {
             java.srcDir('tests/coasters/src')
             resources.srcDir('tests/coasters/resources')
@@ -20,7 +21,8 @@ allprojects {
                 doLast {
                     def metadata = file("${destinationDir}/META-INF/neoforge.mods.toml")
                     metadata.setText(file('tests/coasters/resources/META-INF/neoforge.mods.toml').getText('UTF-8') +
-                        '\n[[mods]]\nmodId="simulatedcoasters"\nversion="0.1.5"\ndisplayName="Original scanner fixture"\n', 'UTF-8')
+                        '\n[[mods]]\nmodId="simulatedcoasters"\nversion="' + (nativeScan ? '0.1.6' : '0.1.5') +
+                        '"\ndisplayName="Original scanner fixture"\n', 'UTF-8')
                 }
                 from(zipTree(coastersJar)) {
                     include 'dev/silvergold/simulatedcoasters/track/cart/CoasterCartPlotScan.class'
@@ -30,16 +32,28 @@ allprojects {
         }
         // Test the distributable JAR rather than only the development classes.
         neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
-        dependencies.add('localRuntime', files(tasks.named('jar')))
+        dependencies.add('localRuntime', providers.gradleProperty('coastersPatch').isPresent()
+                ? files(providers.gradleProperty('coastersPatch').get()) : files(tasks.named('jar')))
         neoForge.mods {
             coasters_smoke { sourceSet(testSourceSet) }
         }
+        def directory = file(absent ? 'build/coasters-smoke/absent' : nativeScan ? 'build/coasters-smoke/native' : 'build/coasters-smoke/present')
         neoForge.runs.server {
             sourceSet = testSourceSet
-            gameDirectory = file(absent ? 'build/coasters-smoke/absent' : 'build/coasters-smoke/present')
+            gameDirectory = directory
             systemProperty 'mixin.debug.export', 'true'
             systemProperty 'mixin.debug.countInjections', 'true'
             systemProperty 'coasters.absent', absent.toString()
+            systemProperty 'coasters.native', nativeScan.toString()
+        }
+        tasks.named('runServer') {
+            doFirst { delete(new File(directory, 'coasters-pass.txt')) }
+            doLast {
+                // The vanilla server can exit 0 after mod loading failures.
+                // Require proof that the smoke assertions actually completed.
+                if (!new File(directory, 'coasters-pass.txt').isFile())
+                    throw new GradleException('Coasters smoke did not complete; inspect the server log for loading failures')
+            }
         }
     }
 }

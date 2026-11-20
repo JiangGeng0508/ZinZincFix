@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="xaero_smoke"
+version="1"
+displayName="Xaero drag checks"
+[[mixins]]
+config="xaero_smoke.mixins.json"

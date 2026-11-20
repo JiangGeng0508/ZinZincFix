@@ -1,0 +1,43 @@
+// --no-configuration-cache -I tests/replay/smoke.gradle -PreplayJar=<original ReforgedPlay JAR> runClient
+allprojects {
+    afterEvaluate {
+        def original = file(providers.gradleProperty('replayJar').get())
+        def absent = providers.gradleProperty('replayAbsent').isPresent()
+        def embedded = tasks.register('prepareReplayCompileLibraries', Copy) {
+            from(zipTree(original)) { include 'META-INF/jars/lwjgl-utils-*.jar' }
+            into(layout.buildDirectory.dir('replay-smoke/compile-libraries'))
+        }
+        def libraries = fileTree(layout.buildDirectory.dir('replay-smoke/compile-libraries')) { include '**/*.jar' }
+        libraries.builtBy(embedded)
+        def checks = sourceSets.create('replaySmoke') {
+            java.srcDir('tests/replay/src')
+            resources.srcDir('tests/replay/resources')
+            compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output + files(original) + libraries
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        if (!absent) dependencies.add('localRuntime', files(original))
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { replay_smoke { sourceSet(checks) } }
+        def directory = file("build/replay-smoke/${absent ? 'absent' : 'present'}")
+        def prepare = tasks.register('prepareReplayOptions') {
+            doLast {
+                directory.mkdirs()
+                def recordings = new File(directory, 'replay_recordings').toPath().toAbsolutePath().normalize()
+                if (!recordings.startsWith(layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()))
+                    throw new GradleException('Refusing to reset recordings outside build directory')
+                if (!providers.gradleProperty('replayRestart').isPresent()) delete(recordings.toFile())
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\n', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = checks
+            gameDirectory = directory
+            systemProperty 'mixin.debug.export', 'true'
+            systemProperty 'replaySmoke.absent', absent.toString()
+            systemProperty 'replaySmoke.seed', providers.gradleProperty('replaySeed').isPresent().toString()
+            systemProperty 'replaySmoke.restart', providers.gradleProperty('replayRestart').isPresent().toString()
+        }
+    }
+}

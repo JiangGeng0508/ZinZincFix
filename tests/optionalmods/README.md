@@ -19,7 +19,7 @@ Coremod 的 Nashorn 沙箱不允许直接引用 `LoadingModList`。Plugin 在配
 | 原版制图台转发方法、Moonlight 图标 tick | `moonlight` 存在 |
 | Xaero FML 依赖覆盖 | 启动前同步脚本确认玩家位置和小地图两个顶层模组都启用 |
 
-依赖版本检查早于 JAR / Mixin 加载，因此 Xaero 覆盖必须在启动前同步。运行脚本的方法见主 README；它不是游戏加载期间的自动修复。
+依赖版本检查早于 JAR / Mixin 加载，因此 Xaero 覆盖必须在启动前同步。现使用独立 Java 工具接入 PCL 启动前命令，每次启动自动同步；安装与历史手动脚本说明见 [功能详情](../../docs/features.md)。
 
 ```powershell
 python -m pip install -r tools/requirements.txt

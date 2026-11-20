@@ -1,0 +1,68 @@
+// -I tests/prelaunch/smoke.gradle -PlaunchMods=<mods> [-PlaunchError] runClient
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('launchMods').get())
+        def error = providers.gradleProperty('launchError').isPresent()
+        def originals = ['xaeroworldmap-*.jar', 'xaerominimap-*.jar', '*playerposition*.jar'].collect { pattern ->
+            def files = fileTree(mods) { include pattern }.files
+            if (files.size() != 1) throw new GradleException("Expected one ${pattern}")
+            files.first()
+        }
+        def skin = fileTree(mods) { include '*SkinLoader*.jar' }.singleFile
+        def probe = sourceSets.create('launchProbe') {
+            java.srcDir('tests/prelaunch/probe')
+            compileClasspath += sourceSets.main.compileClasspath
+        }
+        def probeJar = tasks.register('launchProbeJar', Jar) {
+            archiveFileName = 'zinzincfix-launch-probe.jar'
+            from(probe.output)
+            manifest { attributes('FMLModType': 'LIBRARY', 'Automatic-Module-Name': 'zinzincfix.launch_probe') }
+        }
+        def descriptor = tasks.register('prepareLaunchProbeDescriptor') {
+            def destination = layout.buildDirectory.dir('launch-probe-service')
+            outputs.dir(destination)
+            doLast {
+                def path = new File(destination.get().asFile, 'META-INF/services/cpw.mods.modlauncher.api.ITransformationService')
+                path.parentFile.mkdirs()
+                path.setText('com.zinzinc.launchsmoke.Probe\n', 'UTF-8')
+            }
+        }
+        probeJar.configure { from(descriptor) }
+        def fixture = file('build/launch-smoke/skin-fixture')
+        def prepareSkin = tasks.register('copyLaunchSkin', Copy) {
+            from(skin) { rename { 'skin.jar' } }
+            into(new File(fixture, 'mods'))
+        }
+        def patchSkin = tasks.register('patchLaunchSkin', JavaExec) {
+            dependsOn(prepareSkin, tasks.named('prelaunchJar'))
+            classpath = files(tasks.named('prelaunchJar'))
+            mainClass = 'com.zinzinc.prelaunch.Prelaunch'
+            args fixture.absolutePath, '--no-dialog'
+        }
+        def directory = file("build/launch-smoke/${error ? 'error' : 'healthy'}")
+        def options = tasks.register('prepareLaunchOptions') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\n', 'UTF-8')
+                def config = new File(directory, 'config')
+                config.mkdirs()
+                new File(config, 'fml.toml').setText('versionCheck=false\ndependencyOverrides=' +
+                        (error ? '{}' : '{ xaeros_playerposition=["-xaerominimap","+xaerominimap"] }') + '\n', 'UTF-8')
+            }
+        }
+        dependencies.add('localRuntime', files(originals))
+        // ModLauncher discovers early services from the physical mods folder,
+        // before ModDevGradle's additional runtime mod candidates are scanned.
+        def earlyServices = tasks.register('copyLaunchEarlyServices', Copy) {
+            dependsOn(patchSkin, probeJar)
+            from(new File(fixture, 'mods/skin.jar'))
+            from(probeJar)
+            into(new File(directory, 'mods'))
+        }
+        neoForge.runs.named('client') {
+            gameDirectory = directory
+            systemProperty 'launchProbe.error', error.toString()
+        }
+        tasks.named('runClient') { dependsOn(options, earlyServices) }
+    }
+}

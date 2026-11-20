@@ -1,0 +1,31 @@
+# Replay 录像恢复回归
+
+Minecraft 1.21.1 / NeoForge 21.1.265，原始 ReforgedPlayMod 0.3 JAR 和打包后的 ZinZincFix。隔离实例位于 `build/replay-smoke/`，不修改整合包配置、存档或录像。测试启动会重置这个实例的录像目录；`replayRestart` 模式保留上一轮强制退出留下的缓存。
+
+```powershell
+$replay = (Get-ChildItem 'E:\App\PCL\.minecraft\versions\Aeronautics\mods' -Filter 'reforgedplaymod*.jar').FullName
+.\gradlew.bat --no-configuration-cache -I tests/replay/smoke.gradle "-PreplayJar=$replay" runClient
+
+# 真正强制终止隔离进程后，在新进程的自动启动扫描中检查恢复提示
+.\gradlew.bat --no-configuration-cache -I tests/replay/smoke.gradle "-PreplayJar=$replay" -PreplaySeed runClient
+.\gradlew.bat --no-configuration-cache -I tests/replay/smoke.gradle "-PreplayJar=$replay" -PreplayRestart runClient
+
+# 没有 Replay 时，发布 JAR 能正常进入标题页
+.\gradlew.bat --no-configuration-cache -I tests/replay/smoke.gradle "-PreplayJar=$replay" -PreplayAbsent runClient
+```
+
+普通模式使用原始 `PacketListener`、`GuiRecordingControls` 和 `ReplayFilesService.initialScan`，没有重写第三方 class 或 Mixin 配置。只解压内嵌的 lwjgl-utils 到测试编译路径，运行时仍由原 JAR 的 Jar-in-Jar 加载。
+
+检查内容：
+
+- 等待录制、未写出初始剪切标记、补丁安装前只有 `_RM_START_CUT@0` 的缓存不出现恢复面板。
+- 手动开始后立即强制退出的状态：人为阻塞原录像写入执行器，使 `_RM_END_CUT` 尚未保存；同步开始标记仍保留恢复入口。录制后暂停和自动录制也保留恢复入口。
+- 损坏的剪切标记保留恢复提示。跳过的缓存移入 `.mcpr.del`，重扫不再次提示。
+- 多个提示使用 Replay 自己的背景面板；切换标题页后，接受 / 拒绝不会跳回旧页面。接受实际调用原始后台恢复并生成 `.mcpr`，内部状态文件不进入录像 ZIP。
+- 真实帧渲染后检查面板右上角位置、文字宽度和高度，通过 Replay 的 `MouseCallback`（其 `MouseHandler` Mixin 使用的同一入口）点击“否”，并检查面板外点击不被拦截。
+
+普通模式先复制正在写入的真实临时目录，再关闭源文件，用副本模拟中断并检查多个条件。`replaySeed` 则在原始录制对象与输出流仍打开时直接终止自己的测试进程，不执行 `channelInactive`、`close` 或正常退出流程；下一轮由 Replay 自己的启动任务扫描遗留缓存。强制终止不涉及用户的游戏进程。
+
+日志可保存到 `build/replay-analysis/smoke-{present,seed,restart,absent}.log`。截图为 `build/replay-smoke/present/outcome.png`。测试没有载入完整整合包或真实世界，不验证全部网络包、渲染导出及整包其他 UI 模组的组合行为。
+
+2026-11-20：普通模式通过 40 项断言，截图已检查；强制终止与新进程自动扫描、缺少 Replay 的客户端加载验证均通过。恢复面板使用独立绘制层级，标题页标语不会盖住文字。

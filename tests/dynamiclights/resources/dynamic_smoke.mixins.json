@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.zinzinc.dynamicsmoke.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["MinecraftFrameMixin", "DynamicInitializationMixin", "ItemLightSourcesMixin", "ResourceManagerMixin"],
+  "injectors": {"defaultRequire": 1}
+}

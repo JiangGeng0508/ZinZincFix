@@ -1,0 +1,45 @@
+// --no-configuration-cache -I tests/dynamiclights/smoke.gradle -PdynamicMods=<mods> runClient
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('dynamicMods').get())
+        def baseline = providers.gradleProperty('dynamicBaseline').isPresent()
+        def absent = providers.gradleProperty('dynamicAbsent').isPresent()
+        def modern = providers.gradleProperty('dynamicModernFix').isPresent()
+        def target = fileTree(mods) { include 'sodiumdynamiclights-*.jar' }.singleFile
+        def checks = sourceSets.create('dynamicSmoke') {
+            java.srcDir('tests/dynamiclights/src')
+            resources.srcDir('tests/dynamiclights/resources')
+            compileClasspath += sourceSets.main.compileClasspath + files(target)
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        if (!absent) {
+            dependencies.add('localRuntime', files(target))
+            dependencies.add('localRuntime', fileTree(mods) { include 'sodium-*.jar' })
+        }
+        if (modern) dependencies.add('localRuntime', fileTree(mods) { include 'modernfix-*.jar' })
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { dynamic_smoke { sourceSet(checks) } }
+        def directory = file("build/dynamic-smoke/${absent ? 'absent' : baseline ? 'baseline' : 'patched'}-${modern ? 'modernfix' : 'standalone'}")
+        def prepare = tasks.register('prepareDynamicSmokePack') {
+            doLast {
+                directory.mkdirs()
+                def pack = new File(directory, 'resourcepacks/dynamic-test')
+                pack.mkdirs()
+                new File(pack, 'pack.mcmeta').setText('{"pack":{"pack_format":34,"description":"Dynamic light reload test"}}', 'UTF-8')
+                def resource = new File(pack, 'assets/dynamic_smoke/dynamiclights/item/diamond.json')
+                resource.parentFile.mkdirs()
+                resource.setText('{"item":"minecraft:diamond","luminance":11,"water_sensitive":true}', 'UTF-8')
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nresourcePacks:["vanilla","file/dynamic-test"]\n', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = checks
+            gameDirectory = directory
+            systemProperty 'mixin.debug.export', 'true'
+            systemProperty 'dynamicSmoke.baseline', baseline.toString()
+            systemProperty 'dynamicSmoke.absent', absent.toString()
+        }
+    }
+}

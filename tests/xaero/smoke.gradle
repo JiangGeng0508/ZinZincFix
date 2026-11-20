@@ -1,0 +1,52 @@
+// --no-configuration-cache -I tests/xaero/smoke.gradle -PxaeroMods=<installed mods> runClient
+allprojects {
+    afterEvaluate {
+        def mode = providers.gradleProperty('xaeroMode').getOrElse('patched')
+        if (!(mode in ['patched', 'baseline', 'maponly', 'absent'])) throw new GradleException('Unknown xaeroMode')
+        def mods = file(providers.gradleProperty('xaeroMods').get())
+        def originals = ['XaeroPlus-*.jar', 'xaeroworldmap-*.jar', 'xaerominimap-*.jar'].collect { pattern ->
+            def candidates = fileTree(mods) { include pattern }.files
+            if (candidates.size() != 1) throw new GradleException("Expected one ${pattern}")
+            candidates.first()
+        }
+        def embedded = tasks.register('prepareXaeroCompileLibraries', Copy) {
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+            originals.each { original -> from(zipTree(original)) { include 'META-INF/jarjar/*.jar', 'META-INF/jars/*.jar' } }
+            into(layout.buildDirectory.dir('xaero-smoke/compile-libraries'))
+        }
+        def libraries = fileTree(layout.buildDirectory.dir('xaero-smoke/compile-libraries')) { include '**/*.jar' }
+        libraries.builtBy(embedded)
+        def checks = sourceSets.create('xaeroSmoke') {
+            java.srcDir('tests/xaero/src')
+            resources.srcDir('tests/xaero/resources')
+            compileClasspath += sourceSets.main.compileClasspath + files(originals) + libraries
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        if (mode != 'absent') dependencies.add('localRuntime', files(mode == 'maponly' ? originals.drop(1) : originals))
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        if (mode != 'baseline') dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { xaero_smoke { sourceSet(checks) } }
+        def directory = file("build/xaero-smoke/${mode}")
+        def prepare = tasks.register('prepareXaeroOptions') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\n', 'UTF-8')
+                def config = new File(directory, 'config')
+                config.mkdirs()
+                // The installed Plus JAR declares [1.21,1.21.1), even though
+                // its filename targets 1.21.1. Override only this test instance.
+                new File(config, 'fml.toml').setText(
+                    mode in ['patched', 'baseline']
+                        ? 'dependencyOverrides = { xaeroplus = ["-minecraft", "+minecraft"] }\n'
+                        : '', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = checks
+            gameDirectory = directory
+            systemProperty 'mixin.debug.export', 'true'
+            systemProperty 'xaeroSmoke.mode', mode
+        }
+    }
+}

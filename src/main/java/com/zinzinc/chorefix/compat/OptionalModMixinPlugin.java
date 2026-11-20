@@ -8,7 +8,9 @@ import java.nio.file.Files;
 
 import net.neoforged.fml.loading.LoadingModList;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
@@ -25,6 +27,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.particular", "particular"),
             Map.entry("client.alivecombat", "alivecombat"),
             Map.entry("client.subtleeffects", "subtle_effects"),
+            Map.entry("client.replaymod", "reforgedplaymod"),
+            Map.entry("client.sodiumdynamiclights", "sodiumdynamiclights"),
             Map.entry("simulatedcoasters", "simulatedcoasters"));
 
     private static boolean loaded(String modId) {
@@ -39,7 +43,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static boolean usesSizedFluidIngredients() {
-        if (!loaded("create") || !loaded("powerfuljs")) return false;
+        if (!loaded("create")) return false;
         // Inspect the discovered file without loading Create classes during Mixin preparation.
         var file = LoadingModList.get().getModFileById("create").getFile();
         var path = file.findResource("com/simibubi/create/content/fluids/transfer/FillingRecipe.class");
@@ -66,18 +70,60 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
+    private static boolean usesLegacyCoasterScan() {
+        if (!loaded("simulatedcoasters")) return false;
+        var file = LoadingModList.get().getModFileById("simulatedcoasters").getFile();
+        var path = file.findResource("dev/silvergold/simulatedcoasters/track/cart/CoasterCartPlotScan.class");
+        if (!Files.isRegularFile(path)) return false;
+        try (var input = Files.newInputStream(path)) {
+            var node = new ClassNode();
+            new ClassReader(input).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            String arguments = "(Ldev/ryanhcode/sable/sublevel/plot/LevelPlot;Lnet/minecraft/world/level/block/Block;";
+            String result = ")Ldev/silvergold/simulatedcoasters/track/cart/CoasterCartPlotScan$BearingScanResult;";
+            int compatibleMethods = 0;
+            for (var method : node.methods) {
+                if (!method.name.equals("scanBearingCells") && !method.name.equals("forEachBearingWorldCell")) continue;
+                boolean scan = method.name.equals("scanBearingCells") && method.desc.equals(arguments + result);
+                boolean visit = method.name.equals("forEachBearingWorldCell")
+                        && method.desc.equals(arguments + "Ljava/util/function/Consumer;)V");
+                if ((!scan && !visit) || (method.access & Opcodes.ACC_STATIC) == 0) return false;
+                int airChecks = 0;
+                for (var instruction : method.instructions) {
+                    if (!(instruction instanceof MethodInsnNode call)
+                            || !call.owner.equals("net/minecraft/world/level/chunk/LevelChunkSection")) continue;
+                    // 0.1.6 already filters palettes in a shared skipSection()
+                    // helper. Only optimize the two old, direct scan call sites.
+                    if (call.name.equals("maybeHas")) return false;
+                    if (call.name.equals("hasOnlyAir") && call.desc.equals("()Z")) airChecks++;
+                }
+                if (airChecks != 1) return false;
+                compatibleMethods++;
+            }
+            return compatibleMethods == 2;
+        } catch (IOException e) {
+            // Optional optimization: unreadable/unsupported scanners must not
+            // be forced through an injection requiring the old implementation.
+            org.slf4j.LoggerFactory.getLogger(OptionalModMixinPlugin.class)
+                    .warn("ZinZincFix could not inspect Simulated Coasters; skipping legacy scan optimization", e);
+            return false;
+        }
+    }
+
     @Override
     public void onLoad(String mixinPackage) {
         // Coremod's Nashorn sandbox cannot access LoadingModList. Publish the
         // discovered IDs here, before Mixin prepares classes or transforms targets.
         // Transformers check these flags at execution time and default to inactive.
         for (String id : List.of("northstar", "spelunkery", "ponderer", "simulated",
-                "create", "deployer", "fluidlogistics", "moonlight", "powerfuljs")) {
+                "create", "deployer", "fluidlogistics", "moonlight", "powerfuljs", "kubejs_create", "xaeroplus", "xaeroworldmap")) {
             String flag = "zinzincfix.mod." + id;
             publishFlag(flag, loaded(id));
         }
-        publishFlag("zinzincfix.compat.createSizedFluids", usesSizedFluidIngredients());
+        boolean sizedFluids = usesSizedFluidIngredients();
+        publishFlag("zinzincfix.compat.createSizedFluids", loaded("powerfuljs") && sizedFluids);
+        publishFlag("zinzincfix.compat.kubejsCreateCodecs", loaded("kubejs_create") && sizedFluids);
         publishFlag("zinzincfix.compat.abstractStove", usesAbstractStove());
+        publishFlag("zinzincfix.compat.legacyCoasterScan", usesLegacyCoasterScan());
     }
 
     @Override
@@ -86,6 +132,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         String relative = mixinClassName.substring(MIXIN_ROOT.length());
         if (relative.equals("farmersdelight.AbstractStoveAccessor"))
             return Boolean.getBoolean("zinzincfix.compat.abstractStove");
+        if (relative.equals("simulatedcoasters.CoasterCartPlotScanMixin"))
+            return Boolean.getBoolean("zinzincfix.compat.legacyCoasterScan");
         int separator = relative.lastIndexOf('.');
         if (separator < 0) return false;
         String modId = MODS.get(relative.substring(0, separator));

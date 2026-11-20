@@ -1,0 +1,261 @@
+# 功能详情与验证说明
+
+Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
+
+面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
+
+## 启动前依赖同步与错误界面保护（2026-11-20）
+
+Xaero 玩家位置模组重新启用后，旧的手动依赖覆盖不会自行恢复。新增独立启动前工具 `build/libs/zinzincfix-prelaunch.jar`，使用 Java 21+ 和内置 TOML / ASM 库，不需要 Python 或游戏运行期类。每次启动按启用的顶层 JAR 元数据同步 Xaero 依赖覆盖；禁用玩家位置或小地图时移除对应覆盖，重新启用后恢复。保留其他配置、注释和覆盖，修改前备份，重复执行不重写未变化的文件。
+
+此次无错误界面退出还来自 CustomSkinLoader 15.1 的 bootstrap：NeoForge 因依赖失败排除运行时模组后，它仍给原版类注入对运行时接口的引用，触发 `IFakeIResourceManager$V1` 缺类错误。普通 Mod / Mixin 来不及介入此阶段，因此启动前工具备份并为 Universal JAR 的早期转换服务添加状态检查；仅在 NeoForge 已有加载错误时保留原版类，使原始错误页可以打开。正常加载仍执行原有皮肤转换，嵌入的 Common JAR 不变。
+
+安装器接入 PCL 实例已有的 `kubejs/backup_modlist.bat`，保留其备份命令，开启等待并接收启动器的 `{java}java.exe` 参数。工具安装在 `kubejs/zinzincfix/`，不要放入 `mods`。实际实例已安装；日志为 `logs/zinzincfix-prelaunch.log`，备份位于 `zinzincfix-backups/prelaunch/`。
+
+```powershell
+.\gradlew.bat prelaunchJar
+python tools/install_prelaunch.py 'E:/App/PCL/.minecraft/versions/Aeronautics' --java 'C:/Program Files/Java/jdk-25/bin/java.exe'
+```
+
+自定义启动器可在启动 Java 游戏进程前执行同一工具并等待完成。此项是启动前工具，不依赖普通 ZinZincFix JAR 在依赖排序前运行。验证见 [启动前测试](../tests/prelaunch/README.md)。
+
+## 1.0.17：KubeJS Create 配方格式兼容
+
+修复 KubeJS Create 2101.3.1-build.18 使用仅支持新格式的流体 / 产物 codec，而 Create 6.0.10 自身同时接受旧格式导致的解析差异。原生坚固板序列配方中的嵌套注液步骤在 KubeJS 读取时出现 `minecraft:fluid_tag` 未注册错误；其他附属模组的 `fluid_stack` 和旧 `item` 产物对象也产生同类回退警告。
+
+Coremod 将 KubeJS Create 的两个 codec 引用改为 Create 自带的完整兼容 codec：流体改用 `CreateCodecs.SIZED_FLUID_INGREDIENT`，产物改用 `ProcessingOutput.CODEC`。读取新旧格式，写回当前格式；沿用原始流体标签、数量、组件、物品数量和概率，不修改配方脚本或第三方 JAR。仅检测到 KubeJS Create 且实际 Create 使用 SizedFluidIngredient API 时启用，已采用完整 codec 的代码不重复修改。验证见 [Create 配方测试](../tests/create-recipes/README.md)。
+
+## 1.0.16：Simulated Coasters 0.1.6 扫描兼容
+
+修复 `crash-2026-11-20_17.25.11-server.txt` 中的服务器 tick 崩溃：旧版 ZinZincFix 的区段扫描优化要求两个扫描入口各包含一次 `hasOnlyAir()` 调用，而 Simulated Coasters 0.1.6 已把判断和 palette 过滤移到共享 `skipSection()`，导致旧 Mixin 找不到注入位置。
+
+补丁在 Mixin 准备阶段读取已发现 JAR 的扫描器字节码，只在旧方法签名、静态入口和两个直接空气检查均匹配、且入口没有原生 palette 过滤时启用优化。0.1.6 使用自身已优化的实现；0.1.5 保留原有补丁及严格的两处注入检查。无需移除过山车模组或修改世界，不依赖版本号判断。扫描结果和读取量验证见 [过山车扫描测试](../tests/coasters/README.md)。
+
+## 1.0.15：SodiumDynamicLights 资源重载注册时机
+
+修复 SodiumDynamicLights 文件名版本 1.0.10（模组元数据为 1.0.9）在并行 `FMLClientSetupEvent` 中直接注册资源重载监听器的问题。这会触发 ModernFix 的错误线程提示，并使光源资源定义错过首次加载；仅把调用排到主线程仍然晚于首轮监听器收集。
+
+补丁将原有初始化移到 `RegisterClientReloadListenersEvent`，通过事件注册原始物品光源监听器，在首次资源重载开始前完成注册；客户端 setup 不再重复调用初始化。继续使用原版资源解析、实体光源处理器和水下检查，之后的资源包重载正常执行。不屏蔽 ModernFix 检查，不修改第三方 JAR，不新增运行时依赖。仅客户端安装 SodiumDynamicLights 时启用。
+
+原始 JAR 的首次加载与重载验证见 [动态光源测试](../tests/dynamiclights/README.md)。
+
+## 1.0.14：恢复 Xaero 原版地图拖拽
+
+移除 XaeroPlus 2.37.2 的中键自动平移：原实现按鼠标相对按下位置的偏移，每帧持续移动地图，鼠标停住后也不会停止。补丁在 Mixin 准备前只移除 `panMouseButtonClick` 和 `panMapOnRender` 两个注入，让世界地图继续使用 Xaero 1.47.0 原有的左键按住拖拽逻辑。
+
+没有关闭整个“WorldMap UI Additions”设置。绘图、维度切换等增强保留；`panMouseButtonRelease` 同时处理绘图的 Esc / Enter，因此保留此方法。原版拖拽的坐标、缩放、松开处理和键盘导航不被重写。仅 XaeroPlus 与世界地图都存在且两个目标注入结构匹配时启用，不修改第三方 JAR。验证见 [Xaero 拖拽测试](../tests/xaero/README.md)。
+
+## 1.0.13：Replay 未录制缓存与恢复提示
+
+修复 ReforgedPlayMod 0.3（ReplayMod 2.6.18 移植版）关闭自动开始录制、也未手动开始录制时，强制退出后仍提示恢复录像的问题。Replay 在等待录制时仍缓存网络数据，正常退出才过滤整段未录制的内容；补丁在录制控制器创建时持久化等待 / 自动开始状态，手动开始或恢复录制时在异步标记写入前持久化已开始状态。录制过再暂停、停止的录像仍保留恢复入口，不使用当前配置或 `duration=0` 判断旧录像。
+
+已有缓存中明确包含从零开始的剪切标记、且从未结束剪切的录像也会跳过提示。未知、损坏、已有存档或包含编辑源文件的缓存保留恢复提示。未录制缓存移到 Replay 原有的 `.mcpr.del` 暂存目录，由其正常清理流程处理。
+
+需要恢复的录像改用 Replay 自己的 `GuiBackgroundProcesses` 右上角面板，沿用其背景、间距和按钮样式；文字自动换行，菜单仍可操作。选择“是”继续使用 Replay 原有后台恢复，选择“否”关闭对应面板，切换菜单后不会跳回提示创建时的界面。多个提示沿用 Replay 的纵向堆叠布局。
+
+仅客户端发现 `reforgedplaymod` 时启用，无新增运行时前置，不修改第三方 JAR 或录制配置。隔离验证见 [Replay 恢复测试](../tests/replay/README.md)。
+
+## 1.0.12：启动黑屏与 PowerfulJS 炉灶接口兼容
+
+修复模组加载失败后，资源加载重试再次失败时卡在黑屏或最后一帧的问题。原版 `abortResourcePackRecovery()` 清除加载覆盖层并打开标题页，却没有设置 `gameLoadFinished`；渲染器因此不再绘制任何普通界面，NeoForge 的错误页也没有创建。Reimagined Intro 可以在此时开始计时，但其界面同样无法渲染。
+
+补丁仅在首次启动尚未完成、且加载器已有致命错误时接管该回退：允许界面渲染，并调用 NeoForge 原有错误页 / 崩溃报告流程。正常启动、开场动画、加载完成后的资源重载不受影响；失败后的事件总线保护继续生效。
+
+同时修复此次日志的首个故障：PowerfulJS 2.4.0 的 `StoveMixin` 引用 Farmer's Delight 旧炉灶字段，而 1.3.4 已把状态移到 `AbstractStoveBlockEntity` 并重命名。补丁将旧字段读取转到父类 accessor，槽位数取实际库存大小，保留炉灶的 PowerfulJS 配方缓存、进度控制及真实烹饪状态。不禁用该 Mixin，不复制状态，不修改第三方 JAR，也不向其他炉灶类型添加 PowerfulJS 行为。
+
+新版 API 按实际父类结构检测，旧版保持原路径。真实炉灶通过 29 项 GameTest，原有注液器通过 38 项回归。启动故障基线、开场动画、旧版与可选模组验证见 [启动测试](../tests/startup/README.md)、[炉灶测试](../tests/powerfuljs/README.md) 和 [排查报告](startup-black-screen-2026-11-15.zh-CN.md)。
+
+## 1.0.11：PowerfulJS / Create 注液器接口兼容
+
+修复 PowerfulJS 2.4.0 与 Create 6.0.10 组合的 `SpoutMixin` 启动失败。PowerfulJS 仍引用旧的 Create `FluidIngredient`，当前 `FillingRecipe.getRequiredFluid()` 已返回 NeoForge `SizedFluidIngredient`。
+
+Coremod 在 Mixin 准备前适配这两个调用，并使用 `ingredient().test(stack)` 保留原先只匹配流体、不检查剩余数量的运行配方查询。进度接口、配方筛选、缓存及 Create 实际加工逻辑保持原样。不会把引用改到仅用于读取旧配方格式的 `FluidIngredientOld`。
+
+仅 Create / PowerfulJS 都存在、实际 Create 方法返回新类型、PowerfulJS 仍有旧调用时转换；客户端与服务端适用，不修改第三方 JAR。旧 API 和已经迁移的新代码不重复转换。
+
+原始组合已复现相同缺类崩溃；修复后真实模组构造 / 注册通过，隔离 GameTest 世界中的注液器 / 置物台通过 38 项配方、流体、标签、数据组件和进度检查。旧版 Create 与缺少模组的验证、开发映射适配及 ProbeJS 扩展边界见 [PowerfulJS 测试说明](../tests/powerfuljs/README.md)。
+
+## 1.0.10：客户端加载失败后的配置连锁崩溃
+
+2026-11-15 的四份客户端崩溃先后指向 Screenshot Viewer 1.3.4、RMH 1.1.2、Particular 1.6.1。它们读取配置前，模组加载已经失败，CLIENT / COMMON 配置未能加载；删除配置文件或逐个移除最后报错的模组不能解决这条链路。
+
+- 在客户端 `NeoForge.EVENT_BUS` 创建时安装统一保护。加载器报告致命错误后，游戏事件不再调用模组监听器；再次调用 `start()` 也无法重新打开失败后的派发。覆盖普通和分阶段 `post`，不依赖具体模组名称。
+- 加载仍正常时完整转发事件，保留 Placebo 等模组的早期自定义事件。正常加载完成后走快速路径；仅有警告不会阻止派发。模组生命周期总线、专用服务端和其他独立总线不受此保护影响。
+- Particular 的声音抖动通过 Mixin 直接进入 `SoundEngine`，绕过事件总线。额外在 `ScreenShake.onSound/update` 入口检查 COMMON 配置；未加载时清空残留抖动和偏移，加载后保留原有声音筛选、强度和镜头计算。播放声音本身继续执行。
+
+没有全局捕获配置异常、返回默认配置或提前读取 TOML。此次原始问题是 **PowerfulJS 2.4.0 引用当前 Create JAR 不存在的 `com.simibubi.create.foundation.fluid.FluidIngredient`**；后续 1.0.11 已加入上述接口适配。配置保护本身不替代原始兼容问题的修复。
+
+保护的边界是“加载失败后的游戏事件”及已确认的直接回调；任意模组在构造函数、静态初始化或其他直接 Mixin 路径提前读取配置，仍应修复其调用时机，不能保证未来所有模组都不会再犯同类错误。原因、验证和边界见 [本次排查报告](config-loading-audit-2026-11-15.zh-CN.md) 与 [回归测试](../tests/configload/README.md)。
+
+## Create Grappling Hooks 模型加载修复
+
+针对 `crash-2026-11-09_21.55.29-client.txt` 中的物品渲染崩溃：
+
+- 触发物品：`addon_gancho:plunger_launcher_test`。
+- 涉及版本：Create Grappling Hooks 1.2.0、Create Simulated 1.3.2、Flywheel 1.0.6、Ponder 1.0.82。
+- 原因：抓钩模组在 `FMLClientSetupEvent` 中初始化 `AddonPartialModels`，可能晚于首次资源加载时 Flywheel 收集模型的时机。烘焙结果缺少对应条目，`PartialModel.get()` 返回 `null`，随后在 `BakedModelBuffererImpl.bufferModel()` 中触发空指针异常。
+
+补丁在 `ModelEvent.RegisterAdditional` 中显式注册以下三个 standalone 模型，让它们参与首次加载和后续资源重载：
+
+```text
+addon_gancho:item/plunger_launcher/plunger_tether
+addon_gancho:item/plunger_launcher/tether_spool
+addon_gancho:item/plunger_launcher/spool_joint
+```
+
+使用原模组提供的模型资源，保留其外观和渲染逻辑。仅客户端安装了 `addon_gancho` 时启用，无需新增前置模组；服务端不加载此修复类。
+
+## Wakes 配置加载修复
+
+针对 `crash-2026-11-09_21.28.59-client.txt`，修复 Wakes 1.4.1 在首次客户端 tick 中抛出的 `ExceptionInInitializerError`。
+
+游戏加载期间还没有世界，`WakeClientTicker.onClientTick()` 会调用 `WakeHandler.kill()`。这个清理调用也会触发 `WakeHandler` 的静态初始化，提前读取尚未加载的 `wakeResolution` 配置，导致 `Cannot get config value before config is loaded`，并使该类初始化永久失败。
+
+补丁仅在 `WakesConfig.CLIENT_SPEC.isLoaded()` 为假时跳过 Wakes 的客户端 tick；配置就绪后继续执行原始逻辑，包括进入世界时初始化水波、退出世界时清理实例。Mixin 仅在客户端应用，未安装 Wakes 时自动跳过。
+
+## 客户端配置未加载时的回调保护
+
+针对 `crash-2026-11-12_15.02.25-client.txt`，1.0.5 修复 TaCZ 1.2.0 在客户端 tick 中无条件读取趴下 / 瞄准配置的问题，并修复排查中确认的四个模组入口：
+
+- TaCZ：客户端配置为空或尚未加载时，跳过趴下、瞄准 tick，并清除对应手柄按下状态。
+- AppleSkin 3.0.9：配置加载前跳过 HUD 闪烁动画 tick。
+- CoroUtil 1.21.0-1.3.9：在正常模组加载结束前保留首次配置同步标记；加载失败时不提前消费该标记。
+- Curios 9.5.1：先判断是否为生存 / 创造背包界面，再读取按钮配置，避免加载错误界面触发读取。
+- ForgeEndertech 12.1.4.0：先判断世界是否存在，再读取调试快捷键配置。
+
+所有修复仅在客户端应用，未安装对应模组时自动跳过；配置就绪后执行原有逻辑。没有全局吞异常或把未加载配置替换为默认值，也不需要新增运行时前置。
+
+此次原始启动失败是 Create 6.0.10 注册进度时访问未绑定的 `create:chocolate_bucket`，导致后续 CLIENT / COMMON 配置没有加载。上述补丁修复之后的配置异常，**不代表 Create 的注册错误已修复**。
+
+已扫描整合包的 352 个顶层 JAR 及内嵌依赖（总计 590 个 JAR），并复核 tick、界面、输入和静态初始化候选。结果和仍需关注的路径见 [配置加载排查报告](config-loading-audit-2026-11-12.zh-CN.md)，实际字节码对照测试及验证边界见 [配置生命周期测试](../tests/configload/README.md)。
+
+## 18:15 启动失败与纸板唱片机配置修复
+
+1.0.8 针对 `crash-2026-11-12_18.15.46-client.txt` 修复两个已复现的问题：
+
+- 原始启动失败：1.0.7 为 `FactoryPanelBlock` 添加了继承方法转发入口，Fluid Logistics 1.3.2 的 `getCloneItemStack` 因此成为实际覆盖方法，但没有其 Mixin 配置要求的 `@Overwrite` 注解。Coremod 为这一个方法补齐注解，保留方法字节码和严格检查，同时保留 Deployer 的自定义取物注入。客户端与服务端都应用。
+- 后续客户端崩溃：CreateCardboardThings 1.21.1-1.0.2 在每次播放声音时先读取 COMMON 配置，包括菜单音乐；配置尚未加载时就会崩溃。补丁在其 `onPlaySound` 入口检查 `Config.SPEC.isLoaded()`，未就绪时暂缓该模组处理，声音事件原样继续；加载后恢复原唱片机逻辑，退出世界时的清理不受影响。未安装该模组时自动跳过。
+
+同次日志中 WATUT 的 `minecraft:shaders/core/particle.json` 缺失发生在模组构造失败后、资源恢复到 vanilla 的阶段，不能据此判断原模组资源缺失。本次未修改 WATUT 或资源包；完整整合包重新启动后仍需确认资源加载成功。
+
+保留原始严格覆盖设置的测试已复现 1.0.7 的异常，1.0.8 通过组合及单模组测试。配置测试覆盖原始唱片机回调的异常、菜单/唱片/普通声音、配置开关、卸载与重新挂载，以及注册失败后通过真实事件总线播放菜单音乐。测试范围见 [配置生命周期测试](../tests/configload/README.md) 和 [功能覆盖测试](../tests/overrides/README.md)。
+
+## Northstar / Spelunkery 冰块兼容修复
+
+针对 `crash-2026-11-10_09.28.47-client.txt` 中的启动崩溃，涉及 Northstar 0.6.6+1.21.1 和 Spelunkery 1.21.1-0.4.4。
+
+Spelunkery 的 `IceMixin` 以优先级 1000 替换了 `IceBlock.melt()`；Northstar 的 `IceBlockMixin` 同样使用优先级 1000，向其中的 `DimensionType.ultraWarm()` 调用注入温度判断。Mixin 不允许此类注入修改相同或更高优先级的其他 Mixin 合并方法，因此在游戏 Bootstrap 阶段抛出 `InvalidInjectionException`。Northstar 配置中的 `priority: 1200` 只控制配置顺序，不是 Mixin 类的优先级。
+
+补丁通过 NeoForge 自带的 Coremod，在 Mixin 读取 Northstar 的 `IceBlockMixin` 前，将该类默认的 1000 优先级调整为 1100。保留 Northstar 的温度、密封和破冰逻辑，以及 Spelunkery 的盐块融冰逻辑；无需新增前置，也不修改原模组 JAR。若该类已有非 1000 的显式优先级，则保持不变。
+
+此修复适用于客户端和服务端。仅 Northstar 与 Spelunkery 同时存在时调整优先级；单独安装任一模组时跳过。
+
+## Ponderer / Create Simulated 思索缩放兼容
+
+1.0.6 修复 Ponderer 1.11.0 与 Create Simulated 1.3.2 同时安装时，首次打开铜桶等物品思索触发的 `interpolateScaleFactor (0/1) succeeded` 崩溃。双方原本都独占重定向 `PonderScene.scaleFactor` 的读取。
+
+补丁通过 NeoForge Coremod 将 Ponderer 的缩放 `@Redirect` 转换为 `@ModifyExpressionValue`：接收 Simulated 插值后的结果，再执行原有的缩放覆盖与用户缩放；原来的自由预览、旋转、平移和视图偏移代码保留。同时让 Simulated 在 `screenToScene` 中也使用动画缩放，使绘制与鼠标反算使用相同的比例。没有降低注入成功次数要求，也不依赖修改原模组 JAR。
+
+仅存在对应目标类时转换；单独安装任一模组也可使用，无新增前置。当前验证版本为 Ponder 1.0.82、Ponderer 1.11.0、Simulated 1.3.2；升级后需重新验证字节码结构。
+
+已使用原始场景与双方 Mixin 字节码复现冲突，并验证组合缩放、缩放覆盖、冻结预览、鼠标反算，以及单模组和无模组环境。测试范围见 [思索兼容测试](../tests/ponder/README.md)。整合包 Mixin 扫描结果见 [全量排查报告](mixin-conflict-audit-2026-11-12.zh-CN.md)，其中的两组功能覆盖问题已在 1.0.7 修复。
+
+## Deployer / Fluid Logistics 仪表取物兼容
+
+1.0.7 修复 Deployer 0.1.3 的 `FactoryPanelBlock.getCloneItemStack` 被 Fluid Logistics 1.3.2 覆盖的问题。Deployer 自定义面板的中键取物原本可能返回普通仪表。
+
+Coremod 将 Deployer 的隐式方法覆盖改成可取消的 HEAD 注入：命中激活的 `AbstractPanelBehaviour` 时返回其原有 `getItem()` 结果；其余情况继续执行 Fluid Logistics 的资源仪表取物和回退逻辑。原方法的局部变量同步后移，避免占用新增回调参数的位置。
+
+Create 6.0.10 的该五参数方法来自父类，Mixin 不能直接向继承方法注入，因此补丁在 `FactoryPanelBlock` 缺少此方法时补上等价的父类转发入口。已有具体实现时不添加。单独安装 Deployer、Fluid Logistics 或两者都不安装时也保留对应行为。此修复适用于客户端和服务端。
+
+## Moonlight / Supplementaries 制图台图标兼容
+
+1.0.7 修复 Moonlight 3.8.2 的 `containerTick` 被 Supplementaries 4.0.2 覆盖的问题，恢复通过 `CartographyTableHelper.addSlotIcon` 注册的自定义槽位图标轮换。
+
+Coremod 将 Moonlight 的隐式覆盖改成 TAIL 注入，保留 `hasCustomIcons()` 条件和原来的两个槽位更新；Supplementaries 的图标更新仍在原方法中执行。Moonlight 注入不再重复调用父类。若原版制图台只有继承的 `containerTick`，补上等价父类转发入口以支持单独安装 Moonlight。
+
+两处补丁不改写原模组 JAR、不新增前置，也不调整双方优先级。原始覆盖方法及相关辅助方法的回归测试见 [功能覆盖兼容测试](../tests/overrides/README.md)。
+
+## Xaero 玩家位置模组依赖版本修复
+
+针对 `crash-2026-11-10_10.31.14-fml.txt`：`xaeros_playerposition` 1.0.0 将小地图的可选依赖版本锁定为 `[26.4.2]`，而整合包使用 26.6.0。可选依赖在已安装时仍需满足版本要求，因此 NeoForge 在加载模组前就会终止启动。XaeroPlus 2.37.2 同时要求小地图 26.6.0，单独降级小地图会产生新的版本冲突。
+
+此问题通过整合包客户端的 `config/fml.toml` 修复。在原配置中，将空的 `dependencyOverrides = {}` 替换为：
+
+```toml
+dependencyOverrides = { xaeros_playerposition = ["-xaerominimap", "+xaerominimap"] }
+```
+
+`-xaerominimap` 解除玩家位置模组对小地图的依赖约束，`+xaerominimap` 保持它在小地图之后加载。此条目只适用于两个模组都启用的实例；玩家位置或小地图模组被移除 / 禁用时必须删除 `xaeros_playerposition` 条目，否则 NeoForge 会报告未知覆盖目标或依赖。保留其他模组的依赖覆盖。
+
+可在启动前或每次调整模组后运行同步脚本（Python 3.11+）：
+
+```powershell
+python -m pip install -r tools/requirements.txt
+python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautics'
+```
+
+脚本读取启用的顶层 `.jar` 中的模组元数据，以模组 ID 判断，忽略 `.jar.disabled` 等禁用文件；双方都存在时添加覆盖，否则移除。修改前自动备份 `fml.toml`，保留其他覆盖和注释；`--dry-run` 仅预览。这是历史手动维护方式；现推荐上述独立 Java 启动前工具，实际 PCL 实例已经接入自动同步。
+
+该配置独立于普通 ZinZincFix JAR。整合包分发应同时包含启动前工具、备份脚本中的调用及 PCL 的启动前命令 / 等待设置；仅更新普通补丁 JAR 不会接入早期依赖同步。当前验证范围是玩家位置 1.0.0、小地图 26.6.0、世界地图 1.47.0、XaeroPlus 2.37.2。
+
+已使用上述四个原始 JAR，在 Minecraft 1.21.1 / NeoForge 21.1.265 的隔离客户端中通过加载测试，并检查小地图边框、玩家追踪和世界地图的 Mixin 已应用，玩家追踪反射接口初始化成功。完整整合包及多人游戏中的头像显示仍需游戏内复测。
+
+## Simulated Coasters 船体扫描优化
+
+针对 Simulated Coasters 0.1.5 / Sable 2.0.6 的持续 tick 热点：`CoasterCartPlotScan.scanBearingCells()` 在物理回调中扫描船体的每个非空区段，每个区段逐个检查 4096 个方块，即使整个区段都没有目标 bearing 或 rivet。
+
+补丁在 `scanBearingCells()` 和 `forEachBearingWorldCell()` 的区段过滤处增加 Minecraft 自带的 `LevelChunkSection.maybeHas()` 检查，先查询区段的方块状态 palette；确认不含目标方块时跳过整个区段。可能含有目标时继续执行原扫描，保留数量、代表位置、结果顺序以及回调行为。
+
+每次都检查当前 palette，不跨 tick 缓存结果，因此无需为放置、拆除、组装、区块替换添加缓存失效钩子。palette 可能保留已被移除的状态，此时只会多做一次原扫描，不会漏掉新放置的目标。若目标遍布所有区段或 palette 保留大量旧状态，收益会降低。
+
+此 Mixin 适用于客户端与服务端，未安装 Simulated Coasters 时自动跳过；无需新增前置，不修改原模组 JAR。1.0.16 起按实际扫描器字节码判断适用范围：0.1.5 保留此优化，0.1.6 使用其原生 palette 过滤；其他实现仅在旧扫描结构匹配时应用。
+
+已用 0.1.5 JAR 中的原始扫描字节码、真实 Minecraft 区段 / palette，在 NeoForge 21.1.265 中对发布 JAR 做对照测试：覆盖空区段、负坐标、多区块、多种目标状态、即时增删、旧 palette 条目、全局 palette、区段替换、32 组随机布局和回调内修改。测试使用轻量 plot / holder 适配器，不依赖完整 Sable 世界。128 个非空区段中只有 1 个含目标的场景，两种扫描入口的方块读取均从 **524,288 次降至 4,096 次（减少 99.22%）**；这是该测试场景的读取量变化，不是整合包 FPS / MSPT 收益。完整整合包和实际船体仍需游戏内复测。
+
+复现命令与测试范围见 [扫描回归测试](../tests/coasters/README.md)。
+
+## AliveCombat 交互方法查询优化
+
+针对 AliveCombat 1.6.0 的 `PassHandler.declaresMethod()`：准星拾取和交互判断会反复沿继承链反射查找方法，未找到时逐层创建 `NoSuchMethodException`。
+
+补丁按运行时类、基类、方法名和参数类型缓存判断结果，包含未声明方法的结果。第一次查询仍调用原实现；原实现抛出的异常不缓存。缓存命中时不构造查询键或复制参数数组；首次写入复制参数数组，避免调用方后续修改污染缓存。缓存使用 `ClassValue`，不保存玩家、方块实例或世界对象，并支持并发读取。
+
+不改变父类查找顺序、方法重载及基类声明判断，仅客户端安装 AliveCombat 时应用，无新增运行时依赖。
+
+## Subtle Effects 环境粒子查询优化
+
+针对 Subtle Effects 1.15.1 的两条客户端路径：
+
+- `FireflyManager.tick()`：在原有配置、玩家入服等待、维度和季节检查之后，提前检查原逻辑必须满足的时间与光照条件。白天有天空光或方块光高于 5 的候选，不再继续查询群系和高度。保留原来的浮点时间计算和夜晚边界；提前返回之前没有消费随机数。
+- `BiomeEffectsManager.tick()`：一次调用中，多个已注册粒子会重复查询同一个候选位置的群系。补丁在该次调用的局部变量中复用查询结果，表面位置的另一次群系查询仍独立执行。结果不跨调用、tick 或世界缓存，配置读取与随机数调用顺序保留。
+
+补丁保留原粒子密度、声音、触发概率和 tick 频率，不需要降低特效配置。仅在客户端存在目标模组时启用。
+
+新增补丁使用原版 AliveCombat / Subtle Effects JAR 进行字节码对照测试，检查交互判断、粒子/声音输出、随机数序列、配置变化以及实际 Mixin 注入。具体命令、验证结果与范围见 [客户端性能补丁测试](../tests/performance/README.md)。完整整合包中的 FPS、帧时间和分配速率收益需要同场景复测。
+
+## 构建与安装
+
+在仓库根目录使用 Java 21 工具链：
+
+```powershell
+.\gradlew.bat build
+```
+
+将 `build/libs/zinzincfix-1.0.17.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
+
+## 游戏内复测
+
+1. 完全退出并重新启动客户端，确认首次资源加载完成后，将 `addon_gancho:plunger_launcher_test` 放入快捷栏不再崩溃。
+2. 检查快捷栏、背包、主副手和第三人称下的发射器模型，并检查同样使用这些模型的 `addon_gancho:grapple_swing`。
+3. 使用 `F3+T` 重载资源，再次检查以上物品。
+4. 检查启动过程不再出现 Wakes 配置未加载异常；进入世界游泳或划船，确认水波效果正常，退出并重新进入世界后再次检查。
+5. 同时安装 Northstar 和 Spelunkery 启动，确认不再出现 `IceBlockMixin` 的优先级冲突；检查盐块相邻冰块的融化，以及 Northstar 高温环境和密封区域中的冰块融化、破坏行为。
+6. 使用相同船体、实体数量与位置，对比 Simulated Coasters 的 tick 耗时；检查 coaster cart / rivet 的放置、拆除、重复限制、组装和解体行为，确认不会漏检目标方块。
+7. 检查 AliveCombat 准星拾取、穿过无碰撞方块的攻击、可交互方块及主副手工具的交互判断，与原版行为一致。
+8. 在白天、夜晚、洞穴及有方块光源的位置检查萤火虫，在花林等群系检查粒子；切换配置、世界与维度后再次确认，并用相同路线录制帧时间与 JFR 分配采样。
+9. 启动后检查 TaCZ 按住 / 切换瞄准和趴下、键盘与手柄输入，AppleSkin 食物闪烁，Curios 生存 / 创造背包按钮，以及 ForgeEndertech 调试快捷键。若仍有加载失败，优先检查日志中的原始注册错误。
+10. 打开铜桶及其他思索，检查播放、暂停、拖动进度、用户缩放和自由预览；缩放动画中检查方块高亮位置。此版本需要完全重启游戏才会生效。
+11. 在同一仪表方块的不同槽位安装 Deployer 自定义面板、Fluid Logistics 资源仪表和普通仪表，逐个中键取物；再切换激活状态并替换面板检查。
+12. 打开制图台，检查 Supplementaries 原有图标轮换和 Moonlight 注册的自定义图标都继续更新；有其他模组修改制图台时一起复测显示效果。
+13. 确认启动日志不再出现 Fluid Logistics 的 `@Overwrite is required` 错误；检查菜单音乐和纸板唱片机声音，退出世界后再次进入检查唱片机。
