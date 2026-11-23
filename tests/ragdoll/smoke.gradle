@@ -1,0 +1,53 @@
+// --no-configuration-cache -I tests/ragdoll/smoke.gradle -PragdollMods=<mods> -PragdollPacks=<packs> runClient
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('ragdollMods').get())
+        def packs = file(providers.gradleProperty('ragdollPacks').get())
+        def baseline = providers.gradleProperty('ragdollBaseline').isPresent()
+        def vanilla = providers.gradleProperty('ragdollVanilla').isPresent()
+        def absent = providers.gradleProperty('ragdollAbsent').isPresent()
+        def originals = ['sable-neoforge-*.jar', 'sable_player_ragdoll-*.jar', 'ragdoll_corpse-*.jar',
+                         'timescalelib-*.jar', 'entity_model_features-*.jar', 'entity_texture_features-*.jar'].collect { pattern ->
+            def candidates = fileTree(mods) { include pattern }.files
+            if (candidates.size() != 1) throw new GradleException("Expected one ${pattern}")
+            candidates.first()
+        }
+        def probe = sourceSets.create('ragdollSmoke') {
+            java.srcDir('tests/ragdoll/src')
+            resources.srcDir('tests/ragdoll/resources')
+            compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output + files(originals)
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        if (!absent) dependencies.add('localRuntime', files(originals))
+        dependencies.add('localRuntime', baseline ? files('build/libs/zinzincfix-1.0.17.jar') : files(tasks.named('jar')))
+        neoForge.mods { ragdoll_smoke { sourceSet(probe) } }
+        def mode = absent ? 'absent' : baseline ? 'baseline' : vanilla ? 'vanilla' : 'fresh'
+        def directory = file("build/ragdoll-smoke/${mode}")
+        def prepare = tasks.register('prepareRagdollSmoke') {
+            doLast {
+                directory.mkdirs()
+                def resourceNames = []
+                if (!vanilla && !absent) {
+                    ['FreshAnimations_v1.10.4.zip', 'FA+Player-v1.1.zip'].each { name ->
+                        def original = new File(packs, name)
+                        if (!original.isFile()) throw new GradleException("Missing resource pack ${name}")
+                        copy { from(original); into(new File(directory, 'resourcepacks')) }
+                        resourceNames.add('file/' + name)
+                    }
+                }
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:5\nmaxFps:60\nresourcePacks:' +
+                        groovy.json.JsonOutput.toJson(resourceNames) + '\n', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'ragdollSmoke.baseline', baseline.toString()
+            systemProperty 'ragdollSmoke.vanilla', vanilla.toString()
+            systemProperty 'ragdollSmoke.absent', absent.toString()
+            systemProperty 'mixin.debug.export', 'true'
+        }
+    }
+}

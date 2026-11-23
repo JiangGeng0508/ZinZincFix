@@ -19,6 +19,22 @@ python tools/install_prelaunch.py 'E:/App/PCL/.minecraft/versions/Aeronautics' -
 
 自定义启动器可在启动 Java 游戏进程前执行同一工具并等待完成。此项是启动前工具，不依赖普通 ZinZincFix JAR 在依赖排序前运行。验证见 [启动前测试](../tests/prelaunch/README.md)。
 
+## 1.0.19：Oreganized 铅制交互动画兼容
+
+继承 1.0.18 的全部修复，新增 Oreganized 5.4.5 / FWA 1.3.4 / Punchy 3.2b / Touch'n Motion 1.0.5 的动画适配。铅门、铅活板门和坚固拉杆的同状态压力更新不再中断正在播放的 FWA 动画；实际开启、关闭、反转和移除继续沿用 FWA 处理。
+
+推动期间通过 Punchy 公开 API 隐藏重复的手部及持物绘制，副手事件不再重复绘制 Oreganized 已经绘制的双手。Touch'n Motion 将原生同步的推动状态作为双手占用，并在其姿势处理后恢复双手推动角度。目标模组缺失时由现有可选 Mixin 插件跳过。验证见 [动画兼容测试](../tests/animations/README.md)。
+
+## 1.0.18：Ragdoll 死亡渲染与 Fresh Animations 兼容
+
+修复 `crash-2026-11-20_22.18.03-client.txt` 中的死亡闪退：TimeScaleLib 1.3.0 的 EMF 时间插值包装器把 `EMFEntity` 无条件转换为原版 `Entity`，但 EMF 3.3.12 / ETF 7.2.7 也会向此接口提供方块实体，包括 Sable Ragdolls 0.8.1 的玩家尸体部件。Coremod 只替换这一处类型转换，让方块实体走原包装器的空实体分支，继续使用原始 partial tick；普通实体保留原有时间缩放处理。
+
+Sable Ragdolls 的生物提取 / 重放路径原本临时切换到 EMF 保存的原版骨架，以匹配物理部件。旧代码还要求 `startOfRenderRunnable` 字段，而当前 EMF 已改为根节点的 `oneTimeRunnable`，因此兼容会话没有生效。新会话保存各部件的模型变体、网格、层级、姿态、缩放、可见性、纹理与动画状态，在提取 / 渲染期间使用原版骨架，并阻止该根节点注册到 ragdoll 方块实体的变体上下文；结束后恢复原始状态。模型与渲染层共享部件时按引用计数恢复，支持原渲染器的顺序关闭方式。
+
+提取幼年模型时跳过 EMF 注入的额外模型根字段，让模型继续通过原本的头部 / 身体入口计算幼年缩放。
+
+空且没有子节点的模型部件不再生成物理肢体，同时取消缺失网格时的淡蓝色染色玻璃占位绘制，覆盖旧或尚未完成同步的空部件。Fresh Animations 的正常活体模型继续使用其原有变体与动画。新状态适配只在实际 EMF API 符合时启用；旧渲染回调 API 保留原模组处理。验证方法见 [Ragdoll 测试](../tests/ragdoll/README.md)。
+
 ## 1.0.17：KubeJS Create 配方格式兼容
 
 修复 KubeJS Create 2101.3.1-build.18 使用仅支持新格式的流体 / 产物 codec，而 Create 6.0.10 自身同时接受旧格式导致的解析差异。原生坚固板序列配方中的嵌套注液步骤在 KubeJS 读取时出现 `minecraft:fluid_tag` 未注册错误；其他附属模组的 `fluid_stack` 和旧 `item` 产物对象也产生同类回退警告。
@@ -242,7 +258,7 @@ python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautic
 .\gradlew.bat build
 ```
 
-将 `build/libs/zinzincfix-1.0.17.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
+将 `build/libs/zinzincfix-1.0.19.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
 
 ## 游戏内复测
 

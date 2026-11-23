@@ -1,0 +1,45 @@
+// --offline --no-configuration-cache -x createMinecraftArtifacts -x downloadAssets -I tests/animations/smoke.gradle
+// -Pneo_version=21.1.265 -PanimationMods=<original mods directory> runClient
+allprojects {
+    afterEvaluate {
+        def absent = providers.gradleProperty('animationAbsent').isPresent()
+        def baseline = providers.gradleProperty('animationBaseline').isPresent()
+        def originals = []
+        if (!absent) {
+            def mods = file(providers.gradleProperty('animationMods').get())
+            ['Oreganized 5.4.5*.jar', 'blueprint-*.jar', 'punchy-3.2b-*.jar',
+             'fwa+*.jar', 'touch_n_motion*.jar', 'emf_compat_core_*.jar',
+             'entity_model_features-*.jar', 'entity_texture_features-*.jar'].each { pattern ->
+                def matches = fileTree(mods) { include pattern }.files
+                if (matches.size() != 1) throw new GradleException("Expected one ${pattern}, found ${matches.size()}")
+                originals.add(matches.first())
+            }
+        }
+        def probe = sourceSets.create('animationSmoke') {
+            java.srcDir('tests/animations/src')
+            resources.srcDir('tests/animations/resources')
+            compileClasspath += sourceSets.main.compileClasspath
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        if (!absent) dependencies.add('localRuntime', files(originals))
+        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { animation_smoke { sourceSet(probe) } }
+        def mode = absent ? 'absent' : baseline ? 'baseline' : 'patched'
+        def directory = file("build/animation-smoke/${mode}")
+        def prepare = tasks.register('prepareAnimationSmoke') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:4\nmaxFps:60\n', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'animationSmoke.absent', absent.toString()
+            systemProperty 'animationSmoke.baseline', baseline.toString()
+            systemProperty 'mixin.debug.export', 'true'
+        }
+    }
+}

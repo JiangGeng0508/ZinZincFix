@@ -29,6 +29,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.subtleeffects", "subtle_effects"),
             Map.entry("client.replaymod", "reforgedplaymod"),
             Map.entry("client.sodiumdynamiclights", "sodiumdynamiclights"),
+            Map.entry("client.ragdoll", "sable_player_ragdoll"),
             Map.entry("simulatedcoasters", "simulatedcoasters"));
 
     private static boolean loaded(String modId) {
@@ -67,6 +68,30 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             return "vectorwing/farmersdelight/common/block/entity/AbstractStoveBlockEntity".equals(node.superName);
         } catch (IOException e) {
             throw new IllegalStateException("ZinZincFix could not inspect Farmer's Delight's stove API", e);
+        }
+    }
+
+    private static boolean usesModernEmfRagdollState() {
+        if (!loaded("sable_player_ragdoll") || !loaded("entity_model_features")) return false;
+        var file = LoadingModList.get().getModFileById("entity_model_features").getFile();
+        try {
+            var stateful = new ClassNode();
+            try (var input = Files.newInputStream(file.findResource("traben/entity_model_features/models/parts/EMFModelPartWithState.class"))) {
+                new ClassReader(input).accept(stateful, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            }
+            if (stateful.fields.stream().anyMatch(field -> field.name.equals("startOfRenderRunnable"))) return false;
+            var root = new ClassNode();
+            try (var input = Files.newInputStream(file.findResource("traben/entity_model_features/models/parts/EMFModelPartRoot.class"))) {
+                new ClassReader(input).accept(root, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            }
+            return root.methods.stream().anyMatch(method -> method.name.equals("oneTimeRunnable") && method.desc.equals("()V"))
+                    && root.methods.stream().anyMatch(method -> method.name.equals("getAllVanillaPartsEMF") && method.desc.equals("()Ljava/util/Collection;"))
+                    && root.methods.stream().anyMatch(method -> method.name.equals("doVariantCheck") && method.desc.equals("(Ltraben/entity_model_features/models/animation/state/EMFEntityRenderState;)V"))
+                    && root.fields.stream().anyMatch(field -> field.name.equals("animation") && field.desc.equals("Ljava/lang/Runnable;"));
+        } catch (IOException failure) {
+            org.slf4j.LoggerFactory.getLogger(OptionalModMixinPlugin.class)
+                    .warn("Could not inspect EMF's ragdoll state API; skipping compatibility scope", failure);
+            return false;
         }
     }
 
@@ -115,7 +140,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         // discovered IDs here, before Mixin prepares classes or transforms targets.
         // Transformers check these flags at execution time and default to inactive.
         for (String id : List.of("northstar", "spelunkery", "ponderer", "simulated",
-                "create", "deployer", "fluidlogistics", "moonlight", "powerfuljs", "kubejs_create", "xaeroplus", "xaeroworldmap")) {
+                "create", "deployer", "fluidlogistics", "moonlight", "powerfuljs", "kubejs_create", "xaeroplus", "xaeroworldmap",
+                "timescalelib", "entity_model_features")) {
             String flag = "zinzincfix.mod." + id;
             publishFlag(flag, loaded(id));
         }
@@ -124,12 +150,25 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         publishFlag("zinzincfix.compat.kubejsCreateCodecs", loaded("kubejs_create") && sizedFluids);
         publishFlag("zinzincfix.compat.abstractStove", usesAbstractStove());
         publishFlag("zinzincfix.compat.legacyCoasterScan", usesLegacyCoasterScan());
+        publishFlag("zinzincfix.compat.modernEmfRagdoll", usesModernEmfRagdollState());
     }
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (!mixinClassName.startsWith(MIXIN_ROOT)) return false;
         String relative = mixinClassName.substring(MIXIN_ROOT.length());
+        if (relative.startsWith("client.oreganized.")) {
+            if (!loaded("oreganized")) return false;
+            return switch (relative) {
+                case "client.oreganized.FancyWorldAnimationsMixin" -> loaded("fwa");
+                case "client.oreganized.TouchNMotionBodyClaimsMixin",
+                     "client.oreganized.TouchNMotionHookMixin" -> loaded("touch_n_motion");
+                case "client.oreganized.OreganizedPushingRendererMixin" -> loaded("oreganized_plumbum");
+                default -> false;
+            };
+        }
+        if (relative.startsWith("client.ragdoll.Emf"))
+            return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
         if (relative.equals("farmersdelight.AbstractStoveAccessor"))
             return Boolean.getBoolean("zinzincfix.compat.abstractStove");
         if (relative.equals("simulatedcoasters.CoasterCartPlotScanMixin"))

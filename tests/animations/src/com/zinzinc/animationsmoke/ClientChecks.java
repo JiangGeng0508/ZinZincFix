@@ -1,0 +1,175 @@
+package com.zinzinc.animationsmoke;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+
+public final class ClientChecks {
+    public static boolean countHands;
+    public static int nativeHands;
+    private static final boolean PATCHED = !Boolean.getBoolean("animationSmoke.baseline");
+    private static int checks;
+
+    static void run() throws Exception {
+        Minecraft mc = Minecraft.getInstance();
+        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        Class<?> fwa = Class.forName("fr.madu59.fwa.FancyWorldAnimationsClient");
+        Method update = fwa.getMethod("onBlockUpdate", BlockPos.class, BlockState.class, BlockState.class);
+        var animationsField = fwa.getDeclaredField("animations");
+        animationsField.setAccessible(true);
+        Object animations = animationsField.get(null);
+        Method getAt = animations.getClass().getMethod("getAt", BlockPos.class);
+        int blockCount = 0;
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (!block.getClass().getName().startsWith("galena.oreganized.plumbum.world.block.")) continue;
+            if (!(block instanceof DoorBlock || block instanceof TrapDoorBlock || block instanceof LeverBlock)) continue;
+            blockCount++;
+            var property = block instanceof LeverBlock ? BlockStateProperties.POWERED : BlockStateProperties.OPEN;
+            BlockState closed = block.defaultBlockState().setValue(property, false);
+            BlockState open = closed.setValue(property, true);
+            BlockPos pos = mc.player.blockPosition().offset(blockCount, 1, 0);
+            mc.level.setBlock(pos, closed, 2);
+            update.invoke(null, pos, closed, open);
+            Object opening = getAt.invoke(animations, pos);
+            check(opening != null, "opening animation created for " + block);
+            for (int i = 0; i < 20; i++) update.invoke(null, pos, open, open);
+            check((getAt.invoke(animations, pos) == opening) == PATCHED,
+                    "unchanged pressure updates preserve animation for " + block);
+            update.invoke(null, pos, open, closed);
+            Object closing = getAt.invoke(animations, pos);
+            check(closing != null && closing != opening, "closing/reversal remains animated for " + block);
+            update.invoke(null, pos, closed, Blocks.AIR.defaultBlockState());
+            check(getAt.invoke(animations, pos) == null, "block removal clears animation for " + block);
+        }
+        check(blockCount == 3, "tested lead door, trapdoor and sturdy lever");
+
+        BlockPos normal = mc.player.blockPosition().offset(0, 1, 2);
+        BlockState closed = Blocks.OAK_TRAPDOOR.defaultBlockState();
+        BlockState open = closed.setValue(BlockStateProperties.OPEN, true);
+        update.invoke(null, normal, closed, open);
+        check(getAt.invoke(animations, normal) != null, "vanilla trapdoor still animates");
+        update.invoke(null, normal, open, open);
+        check(getAt.invoke(animations, normal) == null, "unrelated FWA behavior is unchanged");
+
+        var attachmentField = Class.forName("galena.oreganized.plumbum.index.PlumbumAttachmentTypes")
+                .getField("LAST_PUSH_TIME");
+        Object holder = attachmentField.get(null);
+        @SuppressWarnings("unchecked")
+        AttachmentType<Long> pushTime = (AttachmentType<Long>) holder.getClass().getMethod("get").invoke(holder);
+        Method nativePushing = Class.forName("galena.oreganized.plumbum.world.block.PushableBlockEntity")
+                .getMethod("isPushing", Entity.class);
+        Method armsTaken = Class.forName("strm.touchnmotion.compat.BodyClaims").getMethod("arms", UUID.class);
+        Method hidden = Class.forName("punchy.client.api.ApiRegistry").getMethod("armsHidden");
+        Method armorHidden = Class.forName("punchy.client.api.ApiRegistry").getMethod("armorOnArmsByAnotherMod");
+        Method handOwner = Class.forName("punchy.api.PunchyApi").getMethod("handOwner", boolean.class);
+        Method apply = Class.forName("strm.touchnmotion.TouchNMotionHook")
+                .getDeclaredMethod("applyAll", UUID.class, Function.class, boolean.class, boolean.class);
+        apply.setAccessible(true);
+        mc.player.setData(pushTime, mc.level.getGameTime() - 2);
+        check(!(boolean) nativePushing.invoke(null, mc.player), "native push state expired");
+        check(!(boolean) hidden.invoke(null), "Punchy arms visible while idle");
+
+        // Exercise the original pressure/tick/interaction path rather than setting an
+        // independent compatibility flag. This emits FWA's real ClientLevel updates.
+        Block lever = BuiltInRegistries.BLOCK.stream().filter(block -> block.getClass().getName()
+                .equals("galena.oreganized.plumbum.world.block.SturdyLeverBlock")).findFirst().orElseThrow();
+        BlockPos leverPos = mc.player.blockPosition().offset(0, 1, 1);
+        mc.level.setBlock(leverPos, lever.defaultBlockState(), 2);
+        var pushable = mc.level.getBlockEntity(leverPos);
+        check(pushable != null, "original pushable block entity created");
+        Method use = pushable.getClass().getMethod("use", BlockState.class, Level.class, BlockPos.class, Player.class);
+        Method tick = pushable.getClass().getMethod("tick", Level.class, BlockPos.class, BlockState.class);
+        mc.player.swinging = false;
+        for (int i = 0; i < 17; i++) {
+            BlockState state = mc.level.getBlockState(leverPos);
+            use.invoke(pushable, state, mc.level, leverPos, mc.player);
+            tick.invoke(pushable, mc.level, leverPos, mc.level.getBlockState(leverPos));
+        }
+        check(mc.level.getBlockState(leverPos).getValue(BlockStateProperties.POWERED), "native sustained push activates lever");
+        check((getAt.invoke(animations, leverPos) != null) == PATCHED, "native pressure updates retain the triggered animation");
+        check((boolean) nativePushing.invoke(null, mc.player), "native push state active");
+        check((boolean) armsTaken.invoke(null, mc.player.getUUID()) == PATCHED, "TNM claims both pushing arms");
+        check((boolean) hidden.invoke(null) == PATCHED, "Punchy skin and sleeves hidden while pushing");
+        check((boolean) armorHidden.invoke(null) == PATCHED, "Punchy arm armour hidden while pushing");
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        for (boolean main : new boolean[] {true, false}) {
+            check("hidden".equals(handOwner.invoke(null, main)) == PATCHED, "Punchy hand ownership " + main);
+        }
+        Method render = Class.forName("galena.oreganized.plumbum.client.render.PushingRenderer")
+                .getDeclaredMethod("renderHand", RenderHandEvent.class);
+        render.setAccessible(true);
+        nativeHands = 0;
+        countHands = true;
+        try {
+            for (InteractionHand hand : InteractionHand.values()) {
+                RenderHandEvent event = new RenderHandEvent(hand, new PoseStack(), mc.renderBuffers().bufferSource(),
+                        15728880, 0.5F, 0, 0, 0, new ItemStack(Items.COBBLESTONE));
+                render.invoke(null, event);
+                check(event.isCanceled(), "native pushing event consumes " + hand);
+            }
+        } finally {
+            countHands = false;
+        }
+        check(nativeHands == (PATCHED ? 2 : 4), "occupied offhand draws the pushing pair exactly once");
+        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        verifyPose(apply, mc.player.getUUID());
+        RemotePlayer remote = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), "PushCheck"));
+        remote.setId(123456789);
+        remote.setPos(mc.player.position());
+        mc.level.addEntity(remote);
+        remote.setData(pushTime, mc.level.getGameTime());
+        check((boolean) armsTaken.invoke(null, remote.getUUID()) == PATCHED, "remote player arms claimed independently");
+        verifyPose(apply, remote.getUUID());
+        remote.setData(pushTime, mc.level.getGameTime() - 2);
+        check(!(boolean) armsTaken.invoke(null, remote.getUUID()), "remote claim released on expiry");
+        mc.player.setData(pushTime, mc.level.getGameTime() - 2);
+        check(!(boolean) hidden.invoke(null), "Punchy arms restored on expiry");
+        check(!(boolean) armsTaken.invoke(null, mc.player.getUUID()), "TNM arms restored on expiry");
+        System.out.println("ANIMATION " + (PATCHED ? "PATCHED" : "BASELINE") + " PASS: " + checks + " checks");
+    }
+
+    private static void verifyPose(Method apply, UUID uuid) throws Exception {
+        Map<String, ModelPart> parts = new HashMap<>();
+        for (String name : List.of("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")) {
+            parts.put(name, new ModelPart(List.of(), Map.of()));
+        }
+        apply.invoke(null, uuid, (Function<String, ModelPart>) parts::get, true, true);
+        boolean bothRaised = parts.get("right_arm").xRot == -1.0F && parts.get("left_arm").xRot == -1.0F;
+        check(bothRaised == PATCHED, "TNM final pass retains both pushing arms for " + uuid);
+        if (PATCHED) {
+            check(parts.get("right_arm").yRot == -0.1F && parts.get("left_arm").yRot == 0.2F,
+                    "pushing arm direction retained");
+        }
+    }
+
+    private static void check(boolean condition, String message) {
+        checks++;
+        if (!condition) throw new AssertionError(message);
+    }
+}

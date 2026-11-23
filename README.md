@@ -4,7 +4,9 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容与性能补丁。对应模
 
 ## 功能
 
+- **Oreganized / FWA / Punchy / Touch'n Motion**：保留铅制方块触发时的平滑动画，长按推动时隐藏重复的第一人称手部，并恢复第三人称双手姿势。
 - **Replay**：未开启录制时不提示恢复录像；恢复提示改为右上角面板。
+- **Sable Ragdolls / EMF / TimeScaleLib**：修复死亡闪退及 Fresh Animations 下的骨架错位、蓝色占位部件。
 - **XaeroPlus**：移除中键自动平移，恢复 Xaero 原版地图拖拽。
 - **Xaero 玩家位置**：启动前自动同步小地图依赖覆盖，适配模组启用与禁用。
 - **CustomSkinLoader**：避免依赖检查失败时提前退出，使原始错误界面正常显示。

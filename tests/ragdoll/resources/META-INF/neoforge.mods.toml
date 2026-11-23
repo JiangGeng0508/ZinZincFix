@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="ragdoll_smoke"
+version="1"
+displayName="Ragdoll compatibility checks"
+[[mixins]]
+config="ragdoll_smoke.mixins.json"

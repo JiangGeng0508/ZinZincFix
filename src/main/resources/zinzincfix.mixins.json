@@ -5,6 +5,10 @@
   "plugin": "com.zinzinc.chorefix.compat.OptionalModMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "oreganized.FancyWorldAnimationsMixin",
+    "oreganized.TouchNMotionBodyClaimsMixin",
+    "oreganized.TouchNMotionHookMixin",
+    "oreganized.OreganizedPushingRendererMixin",
     "wakes.WakeClientTickerMixin",
     "tacz.ClientConfigAccessor",
     "tacz.CrawlKeyMixin",
@@ -26,7 +30,12 @@
     "replaymod.ReplayFilesServiceMixin",
     "replaymod.RestoreReplayGuiAccessor",
     "replaymod.RecoveryPanelRenderMixin",
-    "sodiumdynamiclights.SodiumDynamicLightsMixin"
+    "sodiumdynamiclights.SodiumDynamicLightsMixin",
+    "ragdoll.EmfVanillaModelCompatMixin",
+    "ragdoll.EmfVanillaSessionMixin",
+    "ragdoll.EmfModelPartRootMixin",
+    "ragdoll.RenderedModelExtractorMixin",
+    "ragdoll.MobRagdollPlaceholderMixin"
   ],
   "injectors": {
     "defaultRequire": 1

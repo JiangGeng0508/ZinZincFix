@@ -5,5 +5,6 @@
   "powerfuljs_create_fluids": "coremods/powerfuljs_create_fluids.js",
   "powerfuljs_stove": "coremods/powerfuljs_stove.js",
   "xaeroplus_map_drag": "coremods/xaeroplus_map_drag.js",
-  "kubejs_create_codecs": "coremods/kubejs_create_codecs.js"
+  "kubejs_create_codecs": "coremods/kubejs_create_codecs.js",
+  "timescalelib_emf": "coremods/timescalelib_emf.js"
 }
