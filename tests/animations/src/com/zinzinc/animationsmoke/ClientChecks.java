@@ -1,16 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.animationsmoke;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.lang.reflect.Method;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -88,9 +84,6 @@ public final class ClientChecks {
         Method hidden = Class.forName("punchy.client.api.ApiRegistry").getMethod("armsHidden");
         Method armorHidden = Class.forName("punchy.client.api.ApiRegistry").getMethod("armorOnArmsByAnotherMod");
         Method handOwner = Class.forName("punchy.api.PunchyApi").getMethod("handOwner", boolean.class);
-        Method apply = Class.forName("strm.touchnmotion.TouchNMotionHook")
-                .getDeclaredMethod("applyAll", UUID.class, Function.class, boolean.class, boolean.class);
-        apply.setAccessible(true);
         mc.player.setData(pushTime, mc.level.getGameTime() - 2);
         check(!(boolean) nativePushing.invoke(null, mc.player), "native push state expired");
         check(!(boolean) hidden.invoke(null), "Punchy arms visible while idle");
@@ -114,7 +107,7 @@ public final class ClientChecks {
         check(mc.level.getBlockState(leverPos).getValue(BlockStateProperties.POWERED), "native sustained push activates lever");
         check((getAt.invoke(animations, leverPos) != null) == PATCHED, "native pressure updates retain the triggered animation");
         check((boolean) nativePushing.invoke(null, mc.player), "native push state active");
-        check((boolean) armsTaken.invoke(null, mc.player.getUUID()) == PATCHED, "TNM claims both pushing arms");
+        check(!(boolean) armsTaken.invoke(null, mc.player.getUUID()), "pushing does not reserve arms against TNM");
         check((boolean) hidden.invoke(null) == PATCHED, "Punchy skin and sleeves hidden while pushing");
         check((boolean) armorHidden.invoke(null) == PATCHED, "Punchy arm armour hidden while pushing");
         mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -138,34 +131,19 @@ public final class ClientChecks {
         }
         check(nativeHands == (PATCHED ? 2 : 4), "occupied offhand draws the pushing pair exactly once");
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-        verifyPose(apply, mc.player.getUUID());
         RemotePlayer remote = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), "PushCheck"));
         remote.setId(123456789);
         remote.setPos(mc.player.position());
         mc.level.addEntity(remote);
         remote.setData(pushTime, mc.level.getGameTime());
-        check((boolean) armsTaken.invoke(null, remote.getUUID()) == PATCHED, "remote player arms claimed independently");
-        verifyPose(apply, remote.getUUID());
+        check(!(boolean) armsTaken.invoke(null, remote.getUUID()), "remote pushing does not reserve arms against TNM");
         remote.setData(pushTime, mc.level.getGameTime() - 2);
         check(!(boolean) armsTaken.invoke(null, remote.getUUID()), "remote claim released on expiry");
         mc.player.setData(pushTime, mc.level.getGameTime() - 2);
         check(!(boolean) hidden.invoke(null), "Punchy arms restored on expiry");
         check(!(boolean) armsTaken.invoke(null, mc.player.getUUID()), "TNM arms restored on expiry");
+        LeadContactChecks.run();
         System.out.println("ANIMATION " + (PATCHED ? "PATCHED" : "BASELINE") + " PASS: " + checks + " checks");
-    }
-
-    private static void verifyPose(Method apply, UUID uuid) throws Exception {
-        Map<String, ModelPart> parts = new HashMap<>();
-        for (String name : List.of("body", "head", "right_arm", "left_arm", "right_leg", "left_leg")) {
-            parts.put(name, new ModelPart(List.of(), Map.of()));
-        }
-        apply.invoke(null, uuid, (Function<String, ModelPart>) parts::get, true, true);
-        boolean bothRaised = parts.get("right_arm").xRot == -1.0F && parts.get("left_arm").xRot == -1.0F;
-        check(bothRaised == PATCHED, "TNM final pass retains both pushing arms for " + uuid);
-        if (PATCHED) {
-            check(parts.get("right_arm").yRot == -0.1F && parts.get("left_arm").yRot == 0.2F,
-                    "pushing arm direction retained");
-        }
     }
 
     private static void check(boolean condition, String message) {

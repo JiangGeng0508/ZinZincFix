@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Install the prelaunch helper into a PCL instance's existing backup launch command."""
 import argparse
 from datetime import datetime, timezone

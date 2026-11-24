@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import com.google.gson.GsonBuilder;
 import org.objectweb.asm.*;
 

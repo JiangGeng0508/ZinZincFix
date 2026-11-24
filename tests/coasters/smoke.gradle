@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // Run with --no-configuration-cache -I tests/coasters/smoke.gradle runServer
 // and -PcoastersJar=/path/to/simulatedcoasters-0.1.5.jar (or -PcoastersAbsent).
 allprojects {

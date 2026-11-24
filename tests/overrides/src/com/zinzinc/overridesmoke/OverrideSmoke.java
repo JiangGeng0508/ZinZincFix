@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.overridesmoke;
 import com.sun.jna.Platform;
 import com.sun.jna.platform.win32.Kernel32;

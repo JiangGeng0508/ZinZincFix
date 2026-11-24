@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.client;
 
 import com.google.gson.JsonParser;

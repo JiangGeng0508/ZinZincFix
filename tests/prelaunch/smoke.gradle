@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // -I tests/prelaunch/smoke.gradle -PlaunchMods=<mods> [-PlaunchError] runClient
 allprojects {
     afterEvaluate {

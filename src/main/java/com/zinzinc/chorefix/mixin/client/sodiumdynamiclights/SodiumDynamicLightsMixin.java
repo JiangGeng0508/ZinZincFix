@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.mixin.client.sodiumdynamiclights;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;

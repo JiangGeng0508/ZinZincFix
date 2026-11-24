@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // Original-bytecode fixtures need real discovered IDs for optional patch guards.
 // Generate only active entrypoints: NeoForge rejects undeclared @Mod classes.
 ext.addFixtureMods = { sourceSet, ids ->

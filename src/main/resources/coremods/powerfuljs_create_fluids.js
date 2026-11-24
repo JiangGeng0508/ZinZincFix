@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 function initializeCoreMod() {
     var ASMAPI = Java.type('net.neoforged.coremod.api.ASMAPI');
     var Opcodes = Java.type('org.objectweb.asm.Opcodes');

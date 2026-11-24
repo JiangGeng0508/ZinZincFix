@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.simibubi.create.content.logistics.factoryBoard;
 import java.util.EnumMap;
 import net.minecraft.core.BlockPos;

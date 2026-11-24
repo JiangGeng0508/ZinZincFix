@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Synchronize the Xaero workaround before NeoForge reads fml.toml."""
 import argparse
 from datetime import datetime, timezone

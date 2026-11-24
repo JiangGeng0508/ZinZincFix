@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.mixin.client.curios;
 
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;

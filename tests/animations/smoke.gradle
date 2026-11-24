@@ -1,15 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // --offline --no-configuration-cache -x createMinecraftArtifacts -x downloadAssets -I tests/animations/smoke.gradle
 // -Pneo_version=21.1.265 -PanimationMods=<original mods directory> runClient
 allprojects {
     afterEvaluate {
         def absent = providers.gradleProperty('animationAbsent').isPresent()
         def baseline = providers.gradleProperty('animationBaseline').isPresent()
+        def noTnm = providers.gradleProperty('animationNoTnm').isPresent()
+        def visual = providers.gradleProperty('animationVisual').isPresent()
         def originals = []
         if (!absent) {
             def mods = file(providers.gradleProperty('animationMods').get())
             ['Oreganized 5.4.5*.jar', 'blueprint-*.jar', 'punchy-3.2b-*.jar',
              'fwa+*.jar', 'touch_n_motion*.jar', 'emf_compat_core_*.jar',
              'entity_model_features-*.jar', 'entity_texture_features-*.jar'].each { pattern ->
+                if (noTnm && pattern == 'touch_n_motion*.jar') return
                 def matches = fileTree(mods) { include pattern }.files
                 if (matches.size() != 1) throw new GradleException("Expected one ${pattern}, found ${matches.size()}")
                 originals.add(matches.first())
@@ -25,12 +29,23 @@ allprojects {
         if (!absent) dependencies.add('localRuntime', files(originals))
         if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
         neoForge.mods { animation_smoke { sourceSet(probe) } }
-        def mode = absent ? 'absent' : baseline ? 'baseline' : 'patched'
+        def mode = absent ? 'absent' : noTnm ? 'no-tnm' : visual ? (baseline ? 'visual-baseline' : 'visual-patched') : baseline ? 'baseline' : 'patched'
         def directory = file("build/animation-smoke/${mode}")
         def prepare = tasks.register('prepareAnimationSmoke') {
             doLast {
                 directory.mkdirs()
-                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:4\nmaxFps:60\n', 'UTF-8')
+                def resourceNames = []
+                if (visual) {
+                    def packs = file(providers.gradleProperty('animationPacks').get())
+                    ['FreshAnimations_v1.10.4.zip', 'FA+Player-v1.1.zip'].each { name ->
+                        def original = new File(packs, name)
+                        if (!original.isFile()) throw new GradleException("Missing ${name}")
+                        copy { from(original); into(new File(directory, 'resourcepacks')) }
+                        resourceNames.add('file/' + name)
+                    }
+                }
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:4\nmaxFps:60\nresourcePacks:' +
+                        groovy.json.JsonOutput.toJson(resourceNames) + '\n', 'UTF-8')
             }
         }
         tasks.named('runClient') { dependsOn(prepare) }
@@ -39,6 +54,8 @@ allprojects {
             gameDirectory = directory
             systemProperty 'animationSmoke.absent', absent.toString()
             systemProperty 'animationSmoke.baseline', baseline.toString()
+            systemProperty 'animationSmoke.noTnm', noTnm.toString()
+            systemProperty 'animationSmoke.visual', visual.toString()
             systemProperty 'mixin.debug.export', 'true'
         }
     }

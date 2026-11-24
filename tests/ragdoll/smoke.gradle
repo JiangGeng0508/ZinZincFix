@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // --no-configuration-cache -I tests/ragdoll/smoke.gradle -PragdollMods=<mods> -PragdollPacks=<packs> runClient
 allprojects {
     afterEvaluate {

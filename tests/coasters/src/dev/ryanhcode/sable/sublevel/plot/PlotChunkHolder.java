@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package dev.ryanhcode.sable.sublevel.plot;
 
 import net.minecraft.world.level.chunk.LevelChunk;

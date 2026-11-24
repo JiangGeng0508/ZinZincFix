@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.overridesmoke.mixin;
 import com.zinzinc.overridesmoke.ScreenChecks;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;

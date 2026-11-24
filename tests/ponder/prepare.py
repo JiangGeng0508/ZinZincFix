@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Build disposable fixtures from installed bytes; never rewrite installed mods."""
 import io
 import json

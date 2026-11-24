@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.bootstrap;
 
 /** Bootstrap-only guard: no Minecraft or runtime mod classes may be referenced here. */

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.simibubi.create.content.logistics.factoryBoard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;

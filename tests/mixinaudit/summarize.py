@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Conservative same-site conflict candidates. Runtime plugins/slices can eliminate overlap."""
 import collections
 import fnmatch

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // python tests/ponder/prepare.py <installed-mods> build/ponder-smoke/fixtures <both|baseline|ponderer|simulated|absent>
 // gradlew --no-configuration-cache -I tests/ponder/smoke.gradle -PponderMode=both runClient
 allprojects {

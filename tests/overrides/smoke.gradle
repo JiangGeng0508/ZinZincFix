@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // gradlew --no-configuration-cache -I tests/overrides/smoke.gradle -PoverrideMods=<mods> -PoverrideMode=both runClient
 allprojects {
     afterEvaluate {

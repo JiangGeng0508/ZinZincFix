@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // --no-configuration-cache -I tests/xaero/smoke.gradle -PxaeroMods=<installed mods> runClient
 allprojects {
     afterEvaluate {

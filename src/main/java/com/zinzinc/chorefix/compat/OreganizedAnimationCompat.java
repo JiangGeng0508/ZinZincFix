@@ -1,12 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.compat;
 
 import com.zinzinc.chorefix.ZinZincFix;
 import java.lang.reflect.Method;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -105,20 +104,9 @@ public final class OreganizedAnimationCompat {
         }
     }
 
-    public static void applyPushingArms(UUID uuid, Function<String, ModelPart> parts) {
-        if (!isPushing(uuid)) return;
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null && minecraft.player.getUUID().equals(uuid)
-                && minecraft.options.getCameraType().isFirstPerson()) return;
-        poseArm(parts.apply("right_arm"), true);
-        poseArm(parts.apply("left_arm"), false);
-    }
-
-    private static void poseArm(ModelPart arm, boolean right) {
-        if (arm == null) return;
-        arm.xRot = -1.0F;
-        arm.yRot = right ? -0.1F : 0.2F;
-        arm.zRot = 0.0F;
+    public static boolean shouldUsePushingPose(Entity entity) {
+        // Leave the animated body to TNM, including when no contact is in reach.
+        return !Boolean.getBoolean("zinzincfix.mod.touch_n_motion") && isPushing(entity);
     }
 
     private static void reportFailure(Exception ex) {

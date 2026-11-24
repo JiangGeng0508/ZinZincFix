@@ -4,10 +4,14 @@
 
 - 在 FWA 删除现有动画前跳过状态未变的压力/复位更新，保留真正的开启、关闭、反转和方块移除处理。
 - 通过 Punchy 的公开 API，在 Oreganized 的原生推动状态期间隐藏手部、袖子、手臂盔甲和持物绘制；状态结束后恢复。
-- 让 Touch'n Motion 将推动视为双手占用，在其 EMF 姿势处理之后恢复 Oreganized 的双手姿势，再复制到袖子和盔甲。
+- 让 Touch'n Motion 的铅制拉杆 / 铅门接触扩展到双手，沿用原模组的被动目标选择、接触解算、过渡和松手；不将推动作为外部手臂占用，不在动画完成后写入固定角度。
+- 铅门虽不支持原版单击开门，仍可用压力推动，因此允许其进入原生 `DoorHold` 路径；原版铁门仍不进入该路径。
+- 双手吸附拉杆时沿用原模组的双手身体伸展解算，不因自己新增的另一只手而关闭前倾与脚部支撑；切换回原版拉杆后清除新增的旧手部接触点。
 - Oreganized 新版的主手事件已绘制双手，副手事件只取消绘制，防止副手持物时重复绘制一对手。
 
 所有 mixin 仅在客户端加载，目标模组缺失时可启动。推动检测使用 Oreganized 自身同步的玩家状态，支持远端玩家；保留了旧版 `IDoorProgressHolder` 接口的读取回退，但本次验证以 5.4.5 为准。
+
+1.0.20 还跳过安装 Touch'n Motion 时 Oreganized 的第三人称固定推手角度；未安装时保留原姿势。铅活板门没有原生 TNM 接触入口，本补丁不新增其吸附；第一人称保留原双手绘制。
 
 ## 运行
 
@@ -24,6 +28,12 @@ $modsArgument = '-PanimationMods=E:/App/PCL/.minecraft/versions/Aeronautics/mods
 
 # 所有目标模组缺失，补丁应到达主菜单。
 .\gradlew.bat --offline --no-configuration-cache -x createMinecraftArtifacts -x downloadAssets -I tests/animations/smoke.gradle '-Pneo_version=21.1.265' -PanimationAbsent runClient
+
+# 保留 Oreganized / FWA / Punchy，不安装 Touch'n Motion。
+.\gradlew.bat --offline --no-configuration-cache -x createMinecraftArtifacts -x downloadAssets -I tests/animations/smoke.gradle $modsArgument -PanimationNoTnm runClient
+
+# 实际 EMF / Fresh Animations / FA Player 渲染截图。
+.\gradlew.bat --offline --no-configuration-cache -x createMinecraftArtifacts -x downloadAssets -I tests/animations/smoke.gradle $modsArgument '-PanimationPacks=E:/App/PCL/.minecraft/versions/Aeronautics/resourcepacks' -PanimationVisual runClient
 ```
 
 首次配置没有本地缓存时去掉 `--offline`、两个 `-x` 参数，并确保 NeoForge Maven 可访问。运行中的 Punchy 3.2b 要求 NeoForge ≥ 21.1.229，因此验证使用 21.1.265；1.0.19 正式补丁继承 1.0.18 的 NeoForge 21.1.265+ 依赖。
@@ -34,13 +44,31 @@ $modsArgument = '-PanimationMods=E:/App/PCL/.minecraft/versions/Aeronautics/mods
 
 测试调用真实客户端的动画入口，对三种铅制交互方块分别检查开启、连续 20 次同状态更新、关闭/反转、移除，另检查原版活板门行为。随后调用原始坚固拉杆方块实体的 `use`/`tick`，通过实际压力累积激活拉杆，检查原始更新路径与推动状态。
 
-第一人称检查 Punchy 双手归属、皮肤/袖子/盔甲的隐藏和恢复；调用原始 Oreganized 主手与副手渲染事件，通过玩家渲染器计数，确认副手持物时只绘制两只手。第三人称调用实际合并后的 Touch'n Motion 姿势处理，检查本地和远端玩家双手角度，以及远端状态过期不会受本地玩家状态影响。
+第一人称检查 Punchy 双手归属、皮肤/袖子/盔甲的隐藏和恢复；调用原始 Oreganized 主手与副手渲染事件，通过玩家渲染器计数，确认副手持物时只绘制两只手。
+
+第三人称在真实客户端世界放置铅制拉杆和铅门，使用真实远端玩家视线与原生 `ButtonPress.collect` / `DoorHold.collect`，检查左右站位、未互动的双手接触、拉杆状态改变后的目标角度、原版单手、占用仲裁及无目标。随后执行原生 `InteractionRuntime.modelPose` 与手部渲染阶段，等待原生时钟推进，检查双手所有权、状态跟随、移除后的松手，以及 Oreganized 合并后的模型注入不会再次强制固定角度。
+
+视觉模式加载 Fresh Animations 1.10.4 / FA Player 1.1，使用正常实体渲染路径，截图保存在 `build/animation-smoke/visual-{patched,baseline}/screenshots/lead-*.png`，分别为未开启、开启、推动和松手。截图显示离散帧，不能证明完整动画的观感。
 
 本次未覆盖完整整合包、自定义动画资源包、真实鼠标长按输入和正常图形退出；断言完成后终止隔离测试进程。
 
 1.0.19 合并包的重新验证日志为 `build/animation-analysis/1.0.19-client.log` 和 `1.0.19-absent.log`；最初动画补丁的对照结果来自 GitHub 旧模板目录下的 `build/animation-analysis/{patched,baseline,absent}-client.log`。1.0.19 基于 Gitea 目录的完整 1.0.18 代码构建。
 
-## 验证结果（2026-11-23）
+## 1.0.20 验证结果（2026-11-23）
+
+| 场景 | 结果 |
+| --- | --- |
+| 补丁 + Fresh Animations / FA Player | 26 项被动接触检查、33 项 FWA / Punchy / 手部去重检查通过；5 张实际渲染截图已检查 |
+| 实际渲染状态 | 未互动和推动期间双手的原生 `ButtonPress` 权重约为 1，原生身体伸展有效；移开视线后双手权重为 0，身体伸展释放 |
+| 同一原始模组组合，无补丁 | 24 项被动接触对照、33 项动画对照通过；铅制拉杆仍单手，铅门不进入接触流程，推动仍强制固定角度 |
+| Oreganized / FWA / Punchy，不安装 TNM | 原模组固定推手姿势保留 |
+| 全部目标模组缺失 | 正式补丁正常到达主菜单 |
+
+日志为 `build/animation-analysis/lead-{visual-patched,baseline,no-tnm,absent}-client.log`。身体伸展依赖 EMF 的真实帧号，因此其验证在正常渲染的视觉场景中完成；同步调用手部阶段的数值测试不伪造 EMF 帧号。未在完整整合包中验证，也未通过真实鼠标长按验证动画观感；第一人称与原生压力路径按上述入口检查。
+
+## 1.0.19 历史验证结果（2026-11-23）
+
+以下为旧固定角度方案的记录；1.0.20 已替换相关断言，使用被动接触测试，不能将旧结果视为当前吸附效果的证据。
 
 | 场景 | 结果 |
 | --- | --- |

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // --no-configuration-cache -I tests/performance/smoke.gradle
 // -PperformanceMods=/path/to/mods runClient (or -PperformanceAbsent runClient/runServer)
 allprojects {

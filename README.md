@@ -2,9 +2,30 @@
 
 Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容与性能补丁。对应模组未安装时，自动跳过相关补丁。
 
+当前版本：**1.1.0**。源码与反馈：[GitHub](https://github.com/JiangGeng0508/ZinZincFix) · [问题反馈](https://github.com/JiangGeng0508/ZinZincFix/issues) · [更新记录](CHANGELOG.md)。
+
+## 构建与安装
+
+使用 JDK 21 构建：
+
+```powershell
+.\gradlew.bat build
+```
+
+Linux / macOS 使用 `./gradlew build`。
+
+- `build/libs/zinzincfix-1.1.0.jar`：放入 `mods`，替换旧版 Mod JAR。
+- `build/libs/zinzincfix-prelaunch.jar`：独立启动前工具，通过启动器调用；接入方法见 [功能详情](docs/features.md)，不要放入 `mods`。
+- `build/libs/zinzincfix-1.1.0-sources.jar`：Mod 源码。
+- `build/distributions/zinzincfix-1.1.0-sources.zip`：完整项目源码，包含 prelaunch、构建脚本、文档和测试。
+
+## 许可证
+
+项目自有内容使用 **GNU Affero General Public License v3（AGPLv3）**，SPDX 标识为 `AGPL-3.0-only`。完整条款见 [LICENSE](LICENSE)，第三方版权与许可见 [NOTICE.md](NOTICE.md)；正式 JAR 内附相应声明。
+
 ## 功能
 
-- **Oreganized / FWA / Punchy / Touch'n Motion**：保留铅制方块触发时的平滑动画，长按推动时隐藏重复的第一人称手部，并恢复第三人称双手姿势。
+- **Oreganized / FWA / Punchy / Touch'n Motion**：保留铅制方块触发时的平滑动画，隐藏重复的第一人称手部；铅制拉杆和铅门沿用 Touch'n Motion 的被动吸附，扩展为双手。
 - **Replay**：未开启录制时不提示恢复录像；恢复提示改为右上角面板。
 - **Sable Ragdolls / EMF / TimeScaleLib**：修复死亡闪退及 Fresh Animations 下的骨架错位、蓝色占位部件。
 - **XaeroPlus**：移除中键自动平移，恢复 Xaero 原版地图拖拽。

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.overridesmoke;
 import net.mehvahdjukaar.moonlight.api.util.CartographyTableHelper;
 import net.mehvahdjukaar.supplementaries.reg.ModTextures;

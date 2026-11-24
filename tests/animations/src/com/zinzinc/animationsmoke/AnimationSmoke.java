@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.animationsmoke;
 
 import com.sun.jna.Platform;
@@ -20,6 +21,7 @@ public final class AnimationSmoke {
     private static boolean started;
     private static int frames;
     private static int worldFrames;
+    private static boolean checked;
 
     public AnimationSmoke() {
         Thread watchdog = new Thread(() -> {
@@ -50,7 +52,12 @@ public final class AnimationSmoke {
                                 .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.screen);
             }
             if (started && mc.level != null && mc.player != null && ++worldFrames >= 60) {
-                ClientChecks.run();
+                if (!checked) {
+                    checked = true;
+                    if (Boolean.getBoolean("animationSmoke.noTnm")) NoTouchMotionChecks.run();
+                    else ClientChecks.run();
+                }
+                if (Boolean.getBoolean("animationSmoke.visual") && !LeadVisualChecks.frame()) return;
                 finish(0);
             }
         } catch (Throwable failure) {

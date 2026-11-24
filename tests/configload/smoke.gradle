@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // --no-configuration-cache -I tests/configload/smoke.gradle
 // -PconfigMods=/path/to/mods runClient (or -PconfigAbsent runClient/runServer)
 allprojects {

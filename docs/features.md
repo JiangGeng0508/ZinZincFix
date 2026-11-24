@@ -4,6 +4,10 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
+## 1.1.0：正式项目配置与 AGPLv3
+
+项目自有内容采用 GNU Affero General Public License v3（`AGPL-3.0-only`），许可证正文见 [LICENSE](../LICENSE)，第三方许可见 [NOTICE.md](../NOTICE.md)。构建配置与 Mod 元数据完成正式化，元数据源位于 `src/main/metadata/`；构建输出包含正式 Mod、独立 prelaunch 和完整项目源码归档。该版本同时包含下述 Touch'n Motion 被动双手吸附修正与此前兼容补丁，更新记录见 [CHANGELOG.md](../CHANGELOG.md)。
+
 ## 启动前依赖同步与错误界面保护（2026-11-20）
 
 Xaero 玩家位置模组重新启用后，旧的手动依赖覆盖不会自行恢复。新增独立启动前工具 `build/libs/zinzincfix-prelaunch.jar`，使用 Java 21+ 和内置 TOML / ASM 库，不需要 Python 或游戏运行期类。每次启动按启用的顶层 JAR 元数据同步 Xaero 依赖覆盖；禁用玩家位置或小地图时移除对应覆盖，重新启用后恢复。保留其他配置、注释和覆盖，修改前备份，重复执行不重写未变化的文件。
@@ -19,11 +23,19 @@ python tools/install_prelaunch.py 'E:/App/PCL/.minecraft/versions/Aeronautics' -
 
 自定义启动器可在启动 Java 游戏进程前执行同一工具并等待完成。此项是启动前工具，不依赖普通 ZinZincFix JAR 在依赖排序前运行。验证见 [启动前测试](../tests/prelaunch/README.md)。
 
+## 1.0.20：Touch'n Motion 被动双手吸附
+
+纠正 1.0.19 将推动状态当作外部双臂占用、在动画结束后写入固定角度的问题。铅制拉杆和铅门现在使用 Touch'n Motion 的被动接触流程：无需点击或推动，靠近目标且双方可达时双手吸附；拉杆状态变化、目标选择、过渡、占用仲裁和松手仍由原模组处理。铅门虽不能原版单击开启，但可通过压力推动，因此允许其进入原生门把接触流程。拉杆的另一只手不再被视为外部占用，身体伸展使用原模组的双手解算，继续保留前倾与脚部支撑。
+
+另一只手不可达或被其他姿势占用时保留可用手的原生接触；原版拉杆、木门和铁门的目标规则不变；双扇门已有各自接触目标时也不合并。切换回原版拉杆时清除新增手部的旧接触点，避免继续指向旧铅制拉杆。
+
+安装 Touch'n Motion 时跳过 Oreganized 的第三人称固定推手姿势，避免长按推动重新覆盖吸附。铅活板门没有 Touch'n Motion 原生接触入口，本补丁不新增吸附动画；第一人称继续保留 Oreganized 的双手绘制及 Punchy 去重。验证见 [动画兼容测试](../tests/animations/README.md)。
+
 ## 1.0.19：Oreganized 铅制交互动画兼容
 
 继承 1.0.18 的全部修复，新增 Oreganized 5.4.5 / FWA 1.3.4 / Punchy 3.2b / Touch'n Motion 1.0.5 的动画适配。铅门、铅活板门和坚固拉杆的同状态压力更新不再中断正在播放的 FWA 动画；实际开启、关闭、反转和移除继续沿用 FWA 处理。
 
-推动期间通过 Punchy 公开 API 隐藏重复的手部及持物绘制，副手事件不再重复绘制 Oreganized 已经绘制的双手。Touch'n Motion 将原生同步的推动状态作为双手占用，并在其姿势处理后恢复双手推动角度。目标模组缺失时由现有可选 Mixin 插件跳过。验证见 [动画兼容测试](../tests/animations/README.md)。
+推动期间通过 Punchy 公开 API 隐藏重复的手部及持物绘制，副手事件不再重复绘制 Oreganized 已经绘制的双手。该版本对 Touch'n Motion 的固定角度处理已在 1.0.20 中替换为被动双手吸附。目标模组缺失时由现有可选 Mixin 插件跳过。验证见 [动画兼容测试](../tests/animations/README.md)。
 
 ## 1.0.18：Ragdoll 死亡渲染与 Fresh Animations 兼容
 
@@ -258,7 +270,7 @@ python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautic
 .\gradlew.bat build
 ```
 
-将 `build/libs/zinzincfix-1.0.19.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
+将 `build/libs/zinzincfix-1.1.0.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
 
 ## 游戏内复测
 

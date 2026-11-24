@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 ServerEvents.recipes(event => {
     // The first fixture reproduces the exact nested filling failure, including
     // its legacy fluid tag. Ingredient replacement forces the parent to write.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 """Attach observed application evidence and explicit review decisions to every candidate."""
 import collections
 import json

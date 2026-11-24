@@ -6,8 +6,9 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "oreganized.FancyWorldAnimationsMixin",
-    "oreganized.TouchNMotionBodyClaimsMixin",
-    "oreganized.TouchNMotionHookMixin",
+    "oreganized.TouchNMotionLeadContactMixin",
+    "oreganized.TouchNMotionLeadDoorMixin",
+    "oreganized.TouchNMotionLeadReachMixin",
     "oreganized.OreganizedPushingRendererMixin",
     "wakes.WakeClientTickerMixin",
     "tacz.ClientConfigAccessor",

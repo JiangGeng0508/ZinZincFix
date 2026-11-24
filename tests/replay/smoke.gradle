@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // --no-configuration-cache -I tests/replay/smoke.gradle -PreplayJar=<original ReforgedPlay JAR> runClient
 allprojects {
     afterEvaluate {

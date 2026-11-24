@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.mixin.client.ragdoll;
 
 import com.mojang.blaze3d.vertex.PoseStack;

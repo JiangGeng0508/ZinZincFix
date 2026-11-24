@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 pluginManagement {
     repositories {
         gradlePluginPortal()
@@ -7,3 +8,5 @@ pluginManagement {
 plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
+
+rootProject.name = 'ZinZincFix'

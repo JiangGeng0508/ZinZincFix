@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.mixin.client.tacz;
 
 import net.neoforged.neoforge.client.event.ClientTickEvent;

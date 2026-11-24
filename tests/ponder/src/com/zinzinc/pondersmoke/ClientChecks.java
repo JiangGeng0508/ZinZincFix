@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.pondersmoke;
 
 import com.mojang.blaze3d.vertex.PoseStack;

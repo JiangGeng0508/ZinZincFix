@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.mixin.client.particular;
 
 import org.spongepowered.asm.mixin.Mixin;

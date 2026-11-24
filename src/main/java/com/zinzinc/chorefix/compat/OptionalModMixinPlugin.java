@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.compat;
 
 import java.util.List;
@@ -141,7 +142,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         // Transformers check these flags at execution time and default to inactive.
         for (String id : List.of("northstar", "spelunkery", "ponderer", "simulated",
                 "create", "deployer", "fluidlogistics", "moonlight", "powerfuljs", "kubejs_create", "xaeroplus", "xaeroworldmap",
-                "timescalelib", "entity_model_features")) {
+                "timescalelib", "entity_model_features", "touch_n_motion", "oreganized_plumbum")) {
             String flag = "zinzincfix.mod." + id;
             publishFlag(flag, loaded(id));
         }
@@ -161,8 +162,9 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             if (!loaded("oreganized")) return false;
             return switch (relative) {
                 case "client.oreganized.FancyWorldAnimationsMixin" -> loaded("fwa");
-                case "client.oreganized.TouchNMotionBodyClaimsMixin",
-                     "client.oreganized.TouchNMotionHookMixin" -> loaded("touch_n_motion");
+                case "client.oreganized.TouchNMotionLeadContactMixin",
+                     "client.oreganized.TouchNMotionLeadDoorMixin",
+                     "client.oreganized.TouchNMotionLeadReachMixin" -> loaded("touch_n_motion");
                 case "client.oreganized.OreganizedPushingRendererMixin" -> loaded("oreganized_plumbum");
                 default -> false;
             };

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // gradlew --no-configuration-cache -I tests/mixinaudit/audit.gradle -PmixinMods=<mods> mixinAudit
 allprojects {
     afterEvaluate {
