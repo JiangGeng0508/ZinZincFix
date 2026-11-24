@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.zinzinc.uiweathersmoke.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["MinecraftFrameMixin", "ButtonRenderMixin"],
+  "injectors": {"defaultRequire": 1}
+}

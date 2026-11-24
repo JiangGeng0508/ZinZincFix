@@ -120,7 +120,7 @@ tasks.withType(Jar).configureEach {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
     from(['LICENSE', 'NOTICE.md']) { into 'META-INF/zinzincfix' }
-    from('LICENSES') { into 'META-INF/zinzincfix/licenses' }
+    from('third_party/licenses') { into 'META-INF/zinzincfix/licenses' }
     manifest {
         attributes('Implementation-Title': mod_name,
                 'Implementation-Version': mod_version,
@@ -137,7 +137,7 @@ def sourceArchive = tasks.register('sourceArchive', Zip) {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
     from(project.projectDir) {
-        include 'src/**', 'tools/**', 'tests/**', 'docs/**', 'gradle/**', 'LICENSES/**', '.github/**'
+        include 'src/**', 'tools/**', 'tests/**', 'docs/**', 'gradle/**', 'third_party/**', '.github/**'
         include 'LICENSE', 'NOTICE.md', 'README.md', 'CHANGELOG.md', 'build.gradle',
                 'settings.gradle', 'gradle.properties', 'gradlew', 'gradlew.bat', '.gitignore', '.gitattributes'
         exclude '**/__pycache__/**', '**/*.pyc', '**/.cache/**', 'gradlew'

@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('compatMods').get())
+        def mode = providers.gradleProperty('compatMode').getOrElse('ui')
+        def baseline = providers.gradleProperty('compatBaseline').isPresent()
+        def find = { pattern ->
+            def matches = fileTree(mods) { include pattern }.files
+            if (matches.size() != 1) throw new GradleException("Expected one ${pattern}")
+            matches.first()
+        }
+        def groups = [ui: ['reforgedplaymod*.jar', 'spatial-gui-*.jar', 'yet_another_config_lib*.jar'],
+                      rain: ['sable-neoforge-*.jar', 'EnhancedVisuals*.jar', 'CreativeCore*.jar',
+                             'sable-cool-rain*.jar', 'coolrain-*.jar'],
+                      exit: ['seamless-loading-screen*.jar', 'last-world-panorama*.jar', 'yet_another_config_lib*.jar'],
+                      absent: [], visuals: ['EnhancedVisuals*.jar', 'CreativeCore*.jar']]
+        if (!groups.containsKey(mode)) throw new GradleException("Unknown compatMode ${mode}")
+        def compileMods = (groups.ui + groups.rain + groups.exit).unique().collect(find)
+        def nestedPaths = []
+        def embedded = tasks.register('prepareUiWeatherLibraries', Copy) {
+            compileMods.each { original ->
+                from(zipTree(original)) { include 'META-INF/jars/*.jar', 'META-INF/jarjar/*.jar'; into original.name }
+                new java.util.zip.ZipFile(original).withCloseable { archive ->
+                    archive.entries().each { entry ->
+                        if ((entry.name.startsWith('META-INF/jarjar/') || entry.name.startsWith('META-INF/jars/')) && entry.name.endsWith('.jar'))
+                            nestedPaths.add(layout.buildDirectory.file('uiweather-smoke/libraries/' + original.name + '/' + entry.name).get().asFile)
+                    }
+                }
+            }
+            into(layout.buildDirectory.dir('uiweather-smoke/libraries'))
+        }
+        def libraries = files(nestedPaths).builtBy(embedded)
+        def probe = sourceSets.create('uiWeatherSmoke') {
+            java.srcDir('tests/uiweather/src')
+            resources.srcDir('tests/uiweather/resources')
+            compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output + files(compileMods) + libraries
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        if (mode == 'exit') {
+            def adapted = layout.buildDirectory.file('uiweather-smoke/adapters/seamless-dev.jar')
+            def adapter = tasks.register('prepareSeamlessDevAdapter', Exec) {
+                def original = find('seamless-loading-screen*.jar')
+                inputs.file(original); inputs.file('tests/uiweather/prepare_seamless.py'); outputs.file(adapted)
+                commandLine 'python', 'tests/uiweather/prepare_seamless.py', original.absolutePath, adapted.get().asFile.absolutePath
+            }
+            dependencies.add('localRuntime', files(adapted).builtBy(adapter))
+            dependencies.add('localRuntime', files(groups.exit.tail().collect(find)))
+        } else dependencies.add('localRuntime', files(groups[mode].collect(find)))
+        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { uiweather_smoke { sourceSet(probe) } }
+        def directory = file("build/uiweather-smoke/${mode}/${baseline ? 'baseline' : 'patched'}/${System.currentTimeMillis()}")
+        def prepare = tasks.register('prepareUiWeatherSmoke') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nmaxFps:60\npauseOnLostFocus:false\nrenderDistance:3\nsimulationDistance:5\n', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'compatSmoke.mode', mode
+            systemProperty 'compatSmoke.baseline', baseline.toString()
+            systemProperty 'mixin.debug.export', 'true'
+            jvmArguments.add('-Xmx3G')
+        }
+    }
+}

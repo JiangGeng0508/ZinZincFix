@@ -99,6 +99,24 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
+    private static boolean usesSableRainHeight() {
+        if (!loaded("sable")) return false;
+        // The bridge calls Sable's own transformed height method. Do not
+        // enable it for versions that no longer provide that implementation.
+        var file = LoadingModList.get().getModFileById("sable").getFile();
+        try (var input = Files.newInputStream(file.findResource("dev/ryanhcode/sable/mixin/stop_rain/LevelRenderMixin.class"))) {
+            var node = new ClassNode();
+            new ClassReader(input).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return node.methods.stream().anyMatch(method -> method.name.equals("sable$getSubLevelHeight")
+                    && method.desc.equals("(Lnet/minecraft/world/level/Level;III)I")
+                    && (method.access & Opcodes.ACC_STATIC) != 0);
+        } catch (IOException failure) {
+            org.slf4j.LoggerFactory.getLogger(OptionalModMixinPlugin.class)
+                    .warn("Could not inspect Sable's rain column API; skipping EnhancedVisuals rain compatibility", failure);
+            return false;
+        }
+    }
+
     private static boolean usesLegacyCoasterScan() {
         if (!loaded("simulatedcoasters")) return false;
         var file = LoadingModList.get().getModFileById("simulatedcoasters").getFile();
@@ -174,6 +192,10 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         }
         if (relative.startsWith("client.ragdoll.Emf"))
             return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
+        if (relative.equals("client.enhancedvisuals.RainHandlerMixin"))
+            return loaded("enhancedvisuals") && usesSableRainHeight();
+        if (relative.equals("client.seamless.OnLeaveHelperMixin"))
+            return loaded("seamless_loading_screen") && loaded("lastworldpanorama");
         if (relative.startsWith("client.enhancedvisuals."))
             return loaded("enhancedvisuals") && loaded("reforgedplaymod");
         if (relative.equals("farmersdelight.AbstractStoveAccessor"))

@@ -4,6 +4,26 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
+## 1.1.3：Replay 录制按钮与 Spatial GUI
+
+ReforgedPlayMod 0.3 的两个暂停菜单录制按钮原本位于独立的 jGui 面板中，Spatial GUI 变换暂停菜单时无法让它们一起移动。补丁将按钮加入原生 Screen 的渲染、输入与旁白控件集合，录制行随退出按钮的位置和宽度更新，重新初始化菜单时重新建立控件。
+
+按钮仍调用 Replay 原有的回调，保留暂停 / 继续、开始 / 停止、剪切标记、分段标记和状态更新；不重写录制逻辑。仅给原 jGui 面板设置弹窗父容器，不将录制面板加入其绘制层，保留 minimal mode 的原生警告弹窗。补丁只需 `reforgedplaymod`，未启用 Spatial GUI 时也使用正常暂停菜单控件。
+
+## 1.1.3：EnhancedVisuals 的物理遮雨判定
+
+EnhancedVisuals 1.8.34 仅查询原版高度图判断是否淋雨，因此 Sable 2.0.6 的物理屋顶已经挡住雨水与 CoolRain 雨声时，仍会添加屏幕雨滴。补丁在 EnhancedVisuals 两处淋雨查询中补充 Sable 原生雨水渲染器的物理子世界高度，沿用同一套坐标变换、挡雨方块和流体规则，实时响应屋顶移动及旋转。
+
+保留原版淋雨结果与 EnhancedVisuals 原有的计时器重置、角度、数量及淡出流程。遮雨后停止新增雨滴，已有雨滴按原模组淡出。只在 EnhancedVisuals 与提供该雨水高度接口的 Sable 同时存在时启用，无需 Replay，也不强制依赖 CoolRain。
+
+## 1.1.3：退出截图与全景图冲突
+
+`crash-2026-11-24_22.11.31-client.txt` 中，Seamless Loading Screen 2.2.1 在 GameRenderer 的绘制过程中执行退出回调，Last World Panorama 1.0.0 随即调用 `forceSetScreen`，递归启动 `runTick`，导致 GPU 计时器报 `Current profile not ended`。
+
+补丁保留 Seamless 的截图、世界图标更新、尺寸恢复和回调清理，将截图完成后的退出回调捕获并加入 Minecraft 客户端任务队列。下一次正常帧会在 GPU 计时开始前处理任务，使全景拍摄和原版退出在当前绘制帧结束后执行。使用始终排队的 `tell()`，避免客户端线程上的 `execute()` 立即执行。仅两种模组同时存在时启用；FREEZE 模式的直接退出路径保留原样。
+
+这三项的隔离验证及开发环境适配说明见 [菜单、雨水与退出测试](../tests/uiweather/README.md)。未在完整整合包中复测。
+
 ## 1.1.2：Tree Physics / Create: Garnished 树冠兼容
 
 Create: Garnished 0.26-april-foods 的五种树叶本身已使用原版 `LeavesBlock` 并进入 `minecraft:leaves` 标签。Tree Physics 2.4 的树冠遍历还要求相邻叶片属于同一分组；原分组缺少 Garnished，而其自然树木会混用果实叶和普通叶，导致果实叶及其外侧的部分普通叶在物理化后留在世界中。
@@ -304,7 +324,7 @@ python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautic
 .\gradlew.bat build
 ```
 
-将 `build/libs/zinzincfix-1.1.2.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters、Tree Physics 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标、树叶面剔除以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
+将 `build/libs/zinzincfix-1.1.3.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters、Tree Physics 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标、树叶面剔除以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
 
 ## 游戏内复测
 
