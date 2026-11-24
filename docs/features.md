@@ -4,6 +4,18 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
+## 1.1.1：Ji AFK Cinematic / Replay 输入兼容
+
+修复 `crash-2026-11-24_18.29.58-client.txt` 中 Ji AFK Cinematic 2.4.0-beta.1.1 的 `GameplayActivityMonitor.tick` 空指针。ReforgedPlayMod 0.3 的 `CameraEntity` 继承 `LocalPlayer`，其原版移动输入可能为空；活动监控原本仅检查玩家与世界是否存在，随后无条件读取 `player.input.getMoveVector()`。
+
+无输入时调用原生监控重置并跳过该次采样；AFK 的上下文同步也将无输入玩家视为不可用，通过原生生命周期退出 / 重置，防止回放被当作普通游戏挂机。实际 Minecraft 玩家和 Replay 摄像机均保持原样。恢复正常玩家输入后，原生上下文与活动监控继续工作，达到原配置的待机时间才触发动画，活动后正常退出。补丁仅在客户端发现 `ji_afk_cinematic` 时启用。验证见 [AFK / Replay 回归测试](../tests/afk/README.md)。
+
+## 1.1.1：EnhancedVisuals / Replay 风弹来源
+
+EnhancedVisuals 1.8.34 的 `ignoreSelfWindCharge` 默认忽略自己投掷的风弹，但其 `ExplosionHandler` 使用 `wind.getOwner() == player` 判断。Replay 的摄像机拥有独立的合成 UUID 和实体 ID；录像中的投掷者是原玩家的 `RemotePlayer`，两者不同，导致回放中产生正常游玩时没有的耳鸣与灰尘。
+
+ReplayStudio 会将登录实体 ID 改写为 -2，不能用 `FullReplaySender.actualID` 识别投掷者。补丁仅在该风弹归属比较处使用回放连接保留的录像登录玩家 UUID，并确认投掷者仍是当前回放世界中的对应玩家。只改变这个局部比较的结果，不修改风弹的真实 owner；关闭忽略自己风弹的配置后继续显示特效，其他玩家、未知来源的风弹和普通爆炸沿用原行为。仅在 EnhancedVisuals 与 ReforgedPlayMod 同时存在时启用。验证见 [风弹回放测试](../tests/wind/README.md)。
+
 ## 1.1.0：正式项目配置与 AGPLv3
 
 项目自有内容采用 GNU Affero General Public License v3（`AGPL-3.0-only`），许可证正文见 [LICENSE](../LICENSE)，第三方许可见 [NOTICE.md](../NOTICE.md)。构建配置与 Mod 元数据完成正式化，元数据源位于 `src/main/metadata/`；构建输出包含正式 Mod、独立 prelaunch 和完整项目源码归档。该版本同时包含下述 Touch'n Motion 被动双手吸附修正与此前兼容补丁，更新记录见 [CHANGELOG.md](../CHANGELOG.md)。
@@ -79,7 +91,7 @@ Coremod 将 KubeJS Create 的两个 codec 引用改为 Create 自带的完整兼
 
 已有缓存中明确包含从零开始的剪切标记、且从未结束剪切的录像也会跳过提示。未知、损坏、已有存档或包含编辑源文件的缓存保留恢复提示。未录制缓存移到 Replay 原有的 `.mcpr.del` 暂存目录，由其正常清理流程处理。
 
-需要恢复的录像改用 Replay 自己的 `GuiBackgroundProcesses` 右上角面板，沿用其背景、间距和按钮样式；文字自动换行，菜单仍可操作。选择“是”继续使用 Replay 原有后台恢复，选择“否”关闭对应面板，切换菜单后不会跳回提示创建时的界面。多个提示沿用 Replay 的纵向堆叠布局。
+1.1.1 起，需要恢复的录像直接复用正常退出世界时的 `GuiSavingReplay`，仅调整恢复相关文本，采用“录像名称／X／完成”布局。保留或修改名称后点击完成，调用原生恢复并沿用正常保存的名称校验与重名处理；点击 X 清空名称后完成则放弃恢复。面板位于右上角，菜单仍可操作，切换菜单后不会跳回旧界面；多个提示沿用 Replay 的纵向堆叠布局。名称预览只读 JSON 或已有 ZIP 的元数据，不打开会消费临时改动的 ReplayFile。
 
 仅客户端发现 `reforgedplaymod` 时启用，无新增运行时前置，不修改第三方 JAR 或录制配置。隔离验证见 [Replay 恢复测试](../tests/replay/README.md)。
 
@@ -270,7 +282,7 @@ python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautic
 .\gradlew.bat build
 ```
 
-将 `build/libs/zinzincfix-1.1.0.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
+将 `build/libs/zinzincfix-1.1.1.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
 
 ## 游戏内复测
 

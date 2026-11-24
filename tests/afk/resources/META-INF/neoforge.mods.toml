@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="AGPL-3.0-only"
+[[mods]]
+modId="afk_smoke"
+version="1"
+displayName="AFK Replay compatibility checks"
+[[mixins]]
+config="afk_smoke.mixins.json"

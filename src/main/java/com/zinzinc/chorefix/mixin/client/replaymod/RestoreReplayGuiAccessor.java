@@ -2,6 +2,8 @@
 package com.zinzinc.chorefix.mixin.client.replaymod;
 
 import com.zinzinc.chorefix.client.ReplayRecoveryActions;
+import java.io.IOException;
+import java.util.function.Consumer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -10,6 +12,6 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(targets = "com.replaymod.core.gui.RestoreReplayGui", remap = false)
 public interface RestoreReplayGuiAccessor extends ReplayRecoveryActions {
     @Override
-    @Invoker("recoverInBackground")
-    void zinzincfix$recoverInBackground();
+    @Invoker("tryRecover")
+    void zinzincfix$tryRecover(Consumer<Float> progress) throws IOException;
 }

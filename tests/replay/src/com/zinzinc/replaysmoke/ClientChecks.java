@@ -3,12 +3,14 @@ package com.zinzinc.replaysmoke;
 
 import com.replaymod.core.ReplayMod;
 import com.replaymod.recording.gui.GuiRecordingControls;
+import com.replaymod.recording.gui.GuiSavingReplay;
 import com.replaymod.recording.packet.PacketListener;
 import com.replaymod.replaystudio.replay.ReplayMetaData;
 import com.zinzinc.chorefix.client.ReplayRecordingState;
 import de.johni0702.minecraft.gui.container.GuiPanel;
 import de.johni0702.minecraft.gui.element.GuiButton;
 import de.johni0702.minecraft.gui.element.GuiLabel;
+import de.johni0702.minecraft.gui.element.GuiTextField;
 import de.johni0702.minecraft.gui.utils.lwjgl.Point;
 import de.johni0702.minecraft.gui.versions.callbacks.MouseCallback;
 import net.minecraft.client.Minecraft;
@@ -18,6 +20,8 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
+import org.apache.commons.lang3.tuple.Pair;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -68,23 +72,31 @@ public final class ClientChecks {
                 var inner = wrapper.getClass().getDeclaredField("inner");
                 inner.setAccessible(true);
                 GuiPanel content = (GuiPanel) inner.get(wrapper);
-                GuiPanel text = (GuiPanel) content.getChildren().iterator().next();
-                String labels = text.getChildren().stream().map(it -> ((GuiLabel) it).getText()).reduce("", (a,b) -> a + b);
-                GuiPanel buttons = (GuiPanel) content.getChildren().stream().skip(1).findFirst().orElseThrow();
-                var buttonList = new ArrayList<>(buttons.getChildren());
-                if (labels.contains("immediate-start")) {
+                check(content.getChildren().size() == 3, "Recovery does not match native saving rows");
+                check(content.getChildren().iterator().next() instanceof GuiLabel, "Missing native saving title");
+                GuiPanel row = (GuiPanel) content.getChildren().stream().skip(1).findFirst().orElseThrow();
+                var rowChildren = new ArrayList<>(row.getChildren());
+                GuiTextField name = (GuiTextField) rowChildren.getFirst();
+                GuiButton clear = (GuiButton) rowChildren.getLast();
+                GuiButton done = (GuiButton) new ArrayList<>(content.getChildren()).getLast();
+                check(name.getMinSize().getWidth() == 130 && clear.getMinSize().getWidth() == 20 && done.getMinSize().getWidth() == 150,
+                        "Recovery dimensions differ from native filename/X/Done");
+                if (name.getText().contains("immediate-start")) {
                     remaining = content;
-                } else if (labels.contains("auto")) {
-                    ((GuiButton) buttonList.getFirst()).getOnClick().run();
+                } else if (name.getText().contains("auto")) {
+                    name.setText("recovered-auto");
+                    done.getOnClick().run();
                 } else {
-                    ((GuiButton) buttonList.getLast()).getOnClick().run();
+                    clear.getOnClick().run();
+                    check(name.getText().isEmpty(), "Native X does not clear recovery filename");
+                    done.getOnClick().run();
                 }
                 check(mc.screen == nextMenu, "Recovery action navigated to captured menu");
             }
             check(remaining != null, "Manual Start lost recovery");
             stage = 1;
         } else if (stage == 1) {
-            if (!Files.exists(root.resolve("auto.mcpr")) || processes.getChildren().size() != 1) return;
+            if (!Files.exists(root.resolve("recovered-auto.mcpr")) || processes.getChildren().size() != 1) return;
             if (++renderedFrames < 4) return;
             Point position = new Point(0, 0);
             remaining.getContainer().convertFor(remaining, position);
@@ -92,9 +104,17 @@ public final class ClientChecks {
             var size = remaining.getMinSize();
             check(x > 0 && y >= 5, "Panel not in upper right: " + x + "," + y);
             check(x + size.getWidth() <= mc.getWindow().getGuiScaledWidth() - 5, "Panel extends beyond right edge");
-            check(size.getWidth() <= 230, "Panel text did not wrap");
+            GuiSavingReplay reference = new GuiSavingReplay(core);
+            reference.presentRenameDialog(List.of(Pair.of(root.resolve("reference.mcpr"), new ReplayMetaData())));
+            var referenceField = GuiSavingReplay.class.getDeclaredField("panel"); referenceField.setAccessible(true);
+            var referenceSize = ((GuiPanel) referenceField.get(reference)).getMinSize();
+            GuiPanel referencePanel = (GuiPanel) referenceField.get(reference);
+            GuiPanel referenceRow = (GuiPanel) new ArrayList<>(referencePanel.getChildren()).get(1);
+            ((GuiTextField) new ArrayList<>(referenceRow.getChildren()).getFirst()).setFocused(false);
+            check(size.getWidth() == referenceSize.getWidth() && size.getHeight() == referenceSize.getHeight(),
+                    "Recovery is not the same panel size as normal saving");
             check(size.getHeight() < mc.getWindow().getGuiScaledHeight() / 2, "Panel fills screen vertically");
-            try (var recovered = new java.util.zip.ZipFile(root.resolve("auto.mcpr").toFile())) {
+            try (var recovered = new java.util.zip.ZipFile(root.resolve("recovered-auto.mcpr").toFile())) {
                 check(recovered.stream().noneMatch(entry -> entry.getName().startsWith("zinzincfix.")), "Internal state leaked into recording archive");
             }
             try (var screenshot = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
@@ -102,19 +122,24 @@ public final class ClientChecks {
             }
             // Dispatch through the same jGui mouse callback used by Replay's
             // MouseHandler mixin; Screen.mouseClicked alone bypasses that hook.
-            GuiPanel buttons = (GuiPanel) remaining.getChildren().stream().skip(1).findFirst().orElseThrow();
-            var no = (GuiButton) new ArrayList<>(buttons.getChildren()).getLast();
+            GuiPanel row = (GuiPanel) remaining.getChildren().stream().skip(1).findFirst().orElseThrow();
+            var clear = (GuiButton) new ArrayList<>(row.getChildren()).getLast();
+            var done = (GuiButton) new ArrayList<>(remaining.getChildren()).getLast();
             Point buttonPosition = new Point(0, 0);
-            no.getContainer().convertFor(no, buttonPosition);
+            clear.getContainer().convertFor(clear, buttonPosition);
             var screen = mc.screen;
-            check(!MouseCallback.EVENT.invoker().mouseDown(5, 5, 0), "Recovery captures clicks outside its panel");
+            MouseCallback.EVENT.invoker().mouseDown(5, 5, 0); // Native fields may consume a focus change.
+            check(mc.screen == screen, "Outside click changed the current menu");
             check(MouseCallback.EVENT.invoker().mouseDown(-buttonPosition.getX() + 5, -buttonPosition.getY() + 5, 0), "Replay mouse callback did not accept click");
+            buttonPosition = new Point(0, 0);
+            done.getContainer().convertFor(done, buttonPosition);
+            check(MouseCallback.EVENT.invoker().mouseDown(-buttonPosition.getX() + 5, -buttonPosition.getY() + 5, 0), "Native Done click did not apply discard");
             check(processes.getChildren().isEmpty(), "Mouse callback did not dismiss recovery");
             check(mc.screen == screen, "Mouse click changed menu");
             check(Files.exists(root.resolve("immediate-start.mcpr.del")), "Rejected cache not retained");
             core.files.initialScan(core);
             check(processes.getChildren().isEmpty(), "Rescan repeats dismissed recovery");
-            System.out.println("REPLAY PASS: " + checks + " checks; original recording classes, queued Start, legacy cache, recovery, upper-right rendering and Replay mouse input");
+            System.out.println("REPLAY PASS: " + checks + " checks; native saving panel, recovery rename, X/Done discard, unstarted caches and Replay mouse input");
             ReplaySmoke.finish(0);
         }
     }

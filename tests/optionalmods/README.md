@@ -9,6 +9,8 @@ Coremod 的 Nashorn 沙箱不允许直接引用 `LoadingModList`。Plugin 在配
 | Wakes、TaCZ、AppleSkin、CoroUtil、Curios、ForgeEndertech、CreateCardboardThings、Particular | 各自模组 ID 存在 |
 | 加载失败后的游戏事件保护 | 客户端，无可选模组要求 |
 | AliveCombat、Subtle Effects | `alivecombat` / `subtle_effects` 存在 |
+| Ji AFK Cinematic 空输入保护 | `ji_afk_cinematic` 存在 |
+| EnhancedVisuals 风弹归属 | `enhancedvisuals` 和 `reforgedplaymod` 同时存在 |
 | Simulated Coasters | `simulatedcoasters` 存在 |
 | 抓钩模型注册 | `addon_gancho` 存在 |
 | Northstar 冰块优先级 | `northstar` 和 `spelunkery` 同时存在 |

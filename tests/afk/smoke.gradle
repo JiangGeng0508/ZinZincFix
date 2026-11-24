@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('afkMods').get())
+        def absent = providers.gradleProperty('afkAbsent').isPresent()
+        def visualsOnly = providers.gradleProperty('afkVisualsOnly').isPresent()
+        if (visualsOnly && !absent) throw new GradleException('afkVisualsOnly requires afkAbsent')
+        def baseline = providers.gradleProperty('afkBaseline').isPresent()
+        def originals = ['ji-afk-cinematic*.jar', 'reforgedplaymod*.jar'].collect { pattern ->
+            def matches = fileTree(mods) { include pattern }.files
+            if (matches.size() != 1) throw new GradleException("Expected one ${pattern}")
+            matches.first()
+        }
+        def embedded = tasks.register('prepareAfkCompileLibraries', Copy) {
+            from(zipTree(originals[1])) { include 'META-INF/jars/lwjgl-utils-*.jar' }
+            into(layout.buildDirectory.dir('afk-smoke/compile-libraries'))
+        }
+        def libraries = fileTree(layout.buildDirectory.dir('afk-smoke/compile-libraries')) { include '**/*.jar' }
+        libraries.builtBy(embedded)
+        def probe = sourceSets.create('afkSmoke') {
+            java.srcDir('tests/afk/src')
+            resources.srcDir('tests/afk/resources')
+            compileClasspath += sourceSets.main.compileClasspath + files(originals) + libraries
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        if (!absent) dependencies.add('localRuntime', files(originals))
+        if (visualsOnly) {
+            ['EnhancedVisuals*.jar', 'CreativeCore*.jar'].each { pattern ->
+                def matches = fileTree(mods) { include pattern }.files
+                if (matches.size() != 1) throw new GradleException("Expected one ${pattern}")
+                dependencies.add('localRuntime', files(matches.first()))
+            }
+        }
+        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { afk_smoke { sourceSet(probe) } }
+        def mode = visualsOnly ? 'visuals-only' : absent ? 'absent' : baseline ? 'baseline' : 'patched'
+        def directory = file("build/afk-smoke/${mode}/${System.currentTimeMillis()}")
+        def prepare = tasks.register('prepareAfkSmoke') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:4\nmaxFps:60\npauseOnLostFocus:false\n', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'afkSmoke.absent', absent.toString()
+            systemProperty 'afkSmoke.visualsOnly', visualsOnly.toString()
+            systemProperty 'afkSmoke.baseline', baseline.toString()
+            systemProperty 'mixin.debug.export', 'true'
+        }
+    }
+}

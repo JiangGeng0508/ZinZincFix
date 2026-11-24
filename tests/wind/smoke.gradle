@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('windMods').get())
+        def originals = ['reforgedplaymod*.jar', 'EnhancedVisuals*.jar', 'CreativeCore*.jar'].collect { pattern ->
+            def matches = fileTree(mods) { include pattern }.files
+            if (matches.size() != 1) throw new GradleException("Expected one ${pattern}")
+            matches.first()
+        }
+        def baseline = providers.gradleProperty('windBaseline').isPresent()
+        def embedded = tasks.register('prepareWindCompileLibraries', Copy) {
+            from(zipTree(originals[0])) { include 'META-INF/jars/lwjgl-utils-*.jar' }
+            into(layout.buildDirectory.dir('wind-smoke/compile-libraries'))
+        }
+        def libraries = fileTree(layout.buildDirectory.dir('wind-smoke/compile-libraries')) { include '**/*.jar' }
+        libraries.builtBy(embedded)
+        def probe = sourceSets.create('windSmoke') {
+            java.srcDir('tests/wind/src')
+            resources.srcDir('tests/wind/resources')
+            compileClasspath += sourceSets.main.compileClasspath + files(originals) + libraries
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        dependencies.add('localRuntime', files(originals))
+        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { wind_smoke { sourceSet(probe) } }
+        def directory = file("build/wind-smoke/${baseline ? 'baseline' : 'patched'}/${System.currentTimeMillis()}")
+        def prepare = tasks.register('prepareWindSmoke') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:4\nmaxFps:60\npauseOnLostFocus:false\n', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'windSmoke.baseline', baseline.toString()
+            systemProperty 'mixin.debug.export', 'true'
+        }
+    }
+}

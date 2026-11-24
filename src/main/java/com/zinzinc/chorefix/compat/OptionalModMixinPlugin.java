@@ -29,6 +29,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.alivecombat", "alivecombat"),
             Map.entry("client.subtleeffects", "subtle_effects"),
             Map.entry("client.replaymod", "reforgedplaymod"),
+            Map.entry("client.afkcinematic", "ji_afk_cinematic"),
             Map.entry("client.sodiumdynamiclights", "sodiumdynamiclights"),
             Map.entry("client.ragdoll", "sable_player_ragdoll"),
             Map.entry("simulatedcoasters", "simulatedcoasters"));
@@ -171,6 +172,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         }
         if (relative.startsWith("client.ragdoll.Emf"))
             return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
+        if (relative.startsWith("client.enhancedvisuals."))
+            return loaded("enhancedvisuals") && loaded("reforgedplaymod");
         if (relative.equals("farmersdelight.AbstractStoveAccessor"))
             return Boolean.getBoolean("zinzincfix.compat.abstractStove");
         if (relative.equals("simulatedcoasters.CoasterCartPlotScanMixin"))
