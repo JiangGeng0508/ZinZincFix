@@ -7,6 +7,7 @@ allprojects {
         def baseline = providers.gradleProperty('ragdollBaseline').isPresent()
         def vanilla = providers.gradleProperty('ragdollVanilla').isPresent()
         def absent = providers.gradleProperty('ragdollAbsent').isPresent()
+        def eyesBaseline = providers.gradleProperty('ragdollEyesBaseline').isPresent()
         def originals = ['sable-neoforge-*.jar', 'sable_player_ragdoll-*.jar', 'ragdoll_corpse-*.jar',
                          'timescalelib-*.jar', 'entity_model_features-*.jar', 'entity_texture_features-*.jar'].collect { pattern ->
             def candidates = fileTree(mods) { include pattern }.files
@@ -21,7 +22,8 @@ allprojects {
         }
         neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
         if (!absent) dependencies.add('localRuntime', files(originals))
-        dependencies.add('localRuntime', baseline ? files('build/libs/zinzincfix-1.0.17.jar') : files(tasks.named('jar')))
+        dependencies.add('localRuntime', baseline ? files('build/libs/zinzincfix-1.0.17.jar')
+                : eyesBaseline ? files('build/libs/zinzincfix-1.1.1.jar') : files(tasks.named('jar')))
         neoForge.mods { ragdoll_smoke { sourceSet(probe) } }
         def mode = absent ? 'absent' : baseline ? 'baseline' : vanilla ? 'vanilla' : 'fresh'
         def directory = file("build/ragdoll-smoke/${mode}")
@@ -37,7 +39,7 @@ allprojects {
                         resourceNames.add('file/' + name)
                     }
                 }
-                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:5\nmaxFps:60\nresourcePacks:' +
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:5\nmaxFps:60\npauseOnLostFocus:false\nresourcePacks:' +
                         groovy.json.JsonOutput.toJson(resourceNames) + '\n', 'UTF-8')
             }
         }
@@ -48,6 +50,8 @@ allprojects {
             systemProperty 'ragdollSmoke.baseline', baseline.toString()
             systemProperty 'ragdollSmoke.vanilla', vanilla.toString()
             systemProperty 'ragdollSmoke.absent', absent.toString()
+            systemProperty 'ragdollSmoke.eyesBaseline', eyesBaseline.toString()
+            jvmArguments.add('-Xmx3G')
             systemProperty 'mixin.debug.export', 'true'
         }
     }

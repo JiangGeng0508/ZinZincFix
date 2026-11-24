@@ -34,6 +34,7 @@
     "afkcinematic.GameplayActivityMonitorMixin",
     "afkcinematic.AfkContextMixin",
     "enhancedvisuals.ExplosionHandlerMixin",
+    "garnished.GarnishedLeavesCullingMixin",
     "sodiumdynamiclights.SodiumDynamicLightsMixin",
     "ragdoll.EmfVanillaModelCompatMixin",
     "ragdoll.EmfVanillaSessionMixin",

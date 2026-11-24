@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('treeMods').get())
+        def baseline = providers.gradleProperty('treeBaseline').isPresent()
+        def sodium = providers.gradleProperty('treeSodium').isPresent()
+        def originals = ['treephysics-*.jar', 'sable-neoforge-*.jar', 'create-1.21.1-6*.jar',
+                         'creategarnished-*.jar', 'Patchouli-*.jar'].collect { pattern ->
+            def matches = fileTree(mods) { include pattern }.files
+            if (matches.size() != 1) throw new GradleException("Expected one ${pattern}")
+            matches.first()
+        }
+        def sodiumMatches = fileTree(mods) { include 'sodium-neoforge-*.jar' }.files
+        if (sodiumMatches.size() != 1) throw new GradleException('Expected one Sodium JAR')
+        def sodiumJar = sodiumMatches.first()
+        def embedded = tasks.register('prepareTreeCompileLibraries', Copy) {
+            from(zipTree(sodiumJar)) { include 'META-INF/jarjar/*.jar' }
+            into(layout.buildDirectory.dir('tree-smoke/compile-libraries'))
+        }
+        def nestedFiles = []
+        new java.util.zip.ZipFile(sodiumJar).withCloseable { archive ->
+            archive.entries().each { entry ->
+                if (entry.name.startsWith('META-INF/jarjar/') && entry.name.endsWith('.jar'))
+                    nestedFiles.add(layout.buildDirectory.file('tree-smoke/compile-libraries/' + entry.name).get().asFile)
+            }
+        }
+        def libraries = files(nestedFiles)
+        libraries.builtBy(embedded)
+        def bootstrap = tasks.register('prepareTreeSodiumBootstrap', Jar) {
+            archiveFileName = 'sodium-bootstrap-classes.jar'
+            destinationDirectory = layout.buildDirectory.dir('tree-smoke/bootstrap')
+            manifest { attributes('FMLModType': 'LIBRARY') }
+            // Retain the original platform/workaround classes, without the
+            // duplicate Sodium mod declaration or candidate-locator service.
+            from(zipTree(sodiumJar)) { include 'net/caffeinemc/**' }
+            from(zipTree(sodiumJar)) { include 'LICENSE.md'; into 'META-INF/upstream-sodium' }
+        }
+        def probe = sourceSets.create('treeSmoke') {
+            java.srcDir('tests/tree/src')
+            resources.srcDir('tests/tree/resources')
+            compileClasspath += sourceSets.main.compileClasspath + files(originals) + libraries
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        dependencies.add('localRuntime', files(originals))
+        // DevLaunch treats the outer Sodium bootstrap as the source mod and
+        // drops its same-ID nested implementation. Load the unchanged nested
+        // implementation and Fabric dependencies as real runtime mods instead.
+        if (sodium) {
+            dependencies.add('localRuntime', libraries)
+            dependencies.add('localRuntime', files(bootstrap))
+        }
+        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { tree_smoke { sourceSet(probe) } }
+        def directory = file("build/tree-smoke/${baseline ? 'baseline' : 'patched'}/${System.currentTimeMillis()}")
+        def prepare = tasks.register('prepareTreeSmoke') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'eula.txt').setText('eula=true\n', 'UTF-8')
+                new File(directory, 'server.properties').setText('level-type=minecraft:flat\nview-distance=2\nsimulation-distance=2\nserver-port=0\nonline-mode=false\n', 'UTF-8')
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nmaxFps:60\npauseOnLostFocus:false\n', 'UTF-8')
+            }
+        }
+        tasks.named('runServer') { dependsOn(prepare) }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('server') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'treeSmoke.baseline', baseline.toString()
+            jvmArguments.add('-Xmx3G')
+        }
+        neoForge.runs.named('client') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'treeSmoke.baseline', baseline.toString()
+            systemProperty 'treeSmoke.sodium', sodium.toString()
+            jvmArguments.add('-Xmx3G')
+        }
+    }
+}

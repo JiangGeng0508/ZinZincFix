@@ -2,7 +2,7 @@
 
 Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容与性能补丁。对应模组未安装时，自动跳过相关补丁。
 
-当前版本：**1.1.1**。源码与反馈：[GitHub](https://github.com/JiangGeng0508/ZinZincFix) · [问题反馈](https://github.com/JiangGeng0508/ZinZincFix/issues) · [更新记录](CHANGELOG.md)。
+当前版本：**1.1.2**。源码与反馈：[GitHub](https://github.com/JiangGeng0508/ZinZincFix) · [问题反馈](https://github.com/JiangGeng0508/ZinZincFix/issues) · [更新记录](CHANGELOG.md)。
 
 ## 构建与安装
 
@@ -14,10 +14,10 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容与性能补丁。对应模
 
 Linux / macOS 使用 `./gradlew build`。
 
-- `build/libs/zinzincfix-1.1.1.jar`：放入 `mods`，替换旧版 Mod JAR。
+- `build/libs/zinzincfix-1.1.2.jar`：放入 `mods`，替换旧版 Mod JAR。
 - `build/libs/zinzincfix-prelaunch.jar`：独立启动前工具，通过启动器调用；接入方法见 [功能详情](docs/features.md)，不要放入 `mods`。
-- `build/libs/zinzincfix-1.1.1-sources.jar`：Mod 源码。
-- `build/distributions/zinzincfix-1.1.1-sources.zip`：完整项目源码，包含 prelaunch、构建脚本、文档和测试。
+- `build/libs/zinzincfix-1.1.2-sources.jar`：Mod 源码。
+- `build/distributions/zinzincfix-1.1.2-sources.zip`：完整项目源码，包含 prelaunch、构建脚本、文档和测试。
 
 ## 许可证
 
@@ -29,7 +29,9 @@ Linux / macOS 使用 `./gradlew build`。
 - **Replay**：未开启录制时不提示恢复录像；恢复提示使用正常保存时的右上角“录像名称／X／完成”面板，可改名恢复或放弃。
 - **Ji AFK Cinematic / Replay**：跳过无原版移动输入的摄像机玩家，避免回放期间活动监控闪退，正常游戏仍使用原生 AFK 检测。
 - **EnhancedVisuals / Replay**：用录像中的原玩家身份识别自己投掷的风弹，保留“忽略自己的风弹”配置在回放中的效果。
-- **Sable Ragdolls / EMF / TimeScaleLib**：修复死亡闪退及 Fresh Animations 下的骨架错位、蓝色占位部件。
+- **Tree Physics / Create: Garnished**：混合树冠完整进入物理树，Fancy 模式下剔除对应叶片之间的内部接触面。
+- **Sable Ragdolls / EMF / TimeScaleLib**：修复死亡闪退及 Fresh Animations 下的骨架错位、蓝色占位部件，保留眼白和瞳孔。
+- **FTB Essentials / Give Me Kit**：工具包跨存档持久化，自动导入已有工具包，保留物品组件与设置。
 - **XaeroPlus**：移除中键自动平移，恢复 Xaero 原版地图拖拽。
 - **Xaero 玩家位置**：启动前自动同步小地图依赖覆盖，适配模组启用与禁用。
 - **CustomSkinLoader**：避免依赖检查失败时提前退出，使原始错误界面正常显示。

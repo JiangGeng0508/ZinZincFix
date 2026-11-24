@@ -87,6 +87,7 @@ public final class EmfRagdollCompat {
             }
             Object session = api.session.newInstance(Map.of(), Map.of(), !roots.isEmpty());
             if (roots.isEmpty()) return session;
+            var eyes = EmfRagdollEyes.capture(model);
             State state = ACTIVE.get();
             if (state == null) { state = new State(); ACTIVE.set(state); }
             List<ModelPart> held = new ArrayList<>();
@@ -101,6 +102,7 @@ public final class EmfRagdollCompat {
                 // Detached vanilla fields may not belong to a traversed root.
                 for (ModelPart part : parts)
                     if (api.stateful.isInstance(part)) api.variant.invoke(part, 0);
+                eyes.attach(model);
                 state.sessions.put(session, held);
                 return session;
             } catch (Throwable failure) {
@@ -140,7 +142,22 @@ public final class EmfRagdollCompat {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, ModelPart> children(ModelPart part) { return (Map<String, ModelPart>) get(CHILDREN, part); }
+    static Map<String, ModelPart> children(ModelPart part) { return (Map<String, ModelPart>) get(CHILDREN, part); }
+
+    @SuppressWarnings("unchecked")
+    static List<ModelPart.Cube> cubes(ModelPart part) { return (List<ModelPart.Cube>) get(CUBES, part); }
+
+    static void setCubes(ModelPart part, List<ModelPart.Cube> cubes) { set(CUBES, part, cubes); }
+
+    static List<ModelPart> renderEntries(EntityModel<?> model) {
+        if (!(model instanceof AgeableListModel<?>)) return List.of();
+        try {
+            List<ModelPart> entries = new ArrayList<>();
+            for (Method getter : AGEABLE_ENTRIES.get(model.getClass()))
+                for (Object part : (Iterable<?>) getter.invoke(model)) entries.add((ModelPart) part);
+            return entries;
+        } catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
+    }
 
     private static Field field(Class<?> type, String name) {
         try { Field field = type.getDeclaredField(name); field.setAccessible(true); return field; }

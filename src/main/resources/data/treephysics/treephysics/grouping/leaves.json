@@ -1,0 +1,20 @@
+{
+  "groups": {
+    "minecraft:oak": [
+      "minecraft:oak_leaves",
+      "creategarnished:chestnut_leaves"
+    ],
+    "minecraft:birch": [
+      "minecraft:birch_leaves",
+      "creategarnished:hazelnut_leaves"
+    ],
+    "minecraft:spruce": [
+      "minecraft:spruce_leaves",
+      "creategarnished:pine_nut_leaves"
+    ],
+    "creategarnished:almond": [
+      "creategarnished:almond_leaves",
+      "creategarnished:blossoming_almond_leaves"
+    ]
+  }
+}

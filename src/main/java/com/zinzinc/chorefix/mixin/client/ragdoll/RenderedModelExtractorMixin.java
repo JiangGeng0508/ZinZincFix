@@ -3,6 +3,9 @@ package com.zinzinc.chorefix.mixin.client.ragdoll;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.zinzinc.chorefix.client.EmfRagdollCompat;
+import com.zinzinc.chorefix.client.EmfRagdollEyes;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.Map;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +19,13 @@ import net.minecraft.client.model.EntityModel;
 
 @Mixin(targets = "dev.leo.sableplayerragdoll.mob.model.RenderedModelExtractor", remap = false)
 public abstract class RenderedModelExtractorMixin {
+    @WrapOperation(method = "collectPart", at = @At(value = "INVOKE", target =
+            "Ldev/leo/sableplayerragdoll/mob/model/RenderedModelExtractor;boxes(Ljava/util/List;)Ljava/util/List;"))
+    private static List<?> zinzincfix$excludeEyesFromColliders(List<?> quads, Operation<List<?>> original,
+            String name, String parent, ModelPart part) {
+        return original.call(EmfRagdollEyes.collisionQuads(part, quads));
+    }
+
     @Inject(method = "declaredFieldParts", at = @At("RETURN"), cancellable = true)
     private static void zinzincfix$vanillaRenderRoots(EntityModel<?> model, CallbackInfoReturnable<List<?>> callback) {
         callback.setReturnValue(EmfRagdollCompat.extractionRoots(model, callback.getReturnValue()));

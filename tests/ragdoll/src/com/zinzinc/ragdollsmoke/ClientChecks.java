@@ -27,6 +27,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ChickenModel;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.HorseModel;
 import net.minecraft.client.model.PigModel;
 import net.minecraft.client.model.VillagerModel;
 import net.minecraft.client.model.ZombieModel;
@@ -65,6 +66,10 @@ public final class ClientChecks {
             boolean baseline = Boolean.getBoolean("ragdollSmoke.baseline");
             timingChecks(baseline);
             modelChecks(baseline);
+            if (Boolean.getBoolean("ragdollSmoke.eyesBaseline")) {
+                System.out.println("RAGDOLL EYES BASELINE PASS: Fresh eye geometry disappears in the preserved skeleton");
+                RagdollSmoke.finish(0); return;
+            }
             if (baseline) {
                 System.out.println("RAGDOLL BASELINE PASS: exact block-entity cast, incompatible EMF scope and empty leaf reproduced");
                 RagdollSmoke.finish(0); return;
@@ -179,10 +184,12 @@ public final class ClientChecks {
         Minecraft mc = Minecraft.getInstance();
         List<EntityModel<?>> models = List.of(new ZombieModel<>(mc.getEntityModels().bakeLayer(ModelLayers.ZOMBIE)),
                 new PigModel<>(mc.getEntityModels().bakeLayer(ModelLayers.PIG)), new ChickenModel<>(mc.getEntityModels().bakeLayer(ModelLayers.CHICKEN)),
-                new VillagerModel<>(mc.getEntityModels().bakeLayer(ModelLayers.VILLAGER)));
+                new VillagerModel<>(mc.getEntityModels().bakeLayer(ModelLayers.VILLAGER)),
+                new HorseModel<>(mc.getEntityModels().bakeLayer(ModelLayers.HORSE)));
         List<EntityModel<?>> plain = List.of(new ZombieModel<>(LayerDefinition.create(HumanoidModel.createMesh(CubeDeformation.NONE, 0), 64, 64).bakeRoot()),
                 new PigModel<>(PigModel.createBodyLayer(CubeDeformation.NONE).bakeRoot()), new ChickenModel<>(ChickenModel.createBodyLayer().bakeRoot()),
-                new VillagerModel<>(LayerDefinition.create(VillagerModel.createBodyModel(), 64, 64).bakeRoot()));
+                new VillagerModel<>(LayerDefinition.create(VillagerModel.createBodyModel(), 64, 64).bakeRoot()),
+                new HorseModel<>(LayerDefinition.create(HorseModel.createBodyMesh(CubeDeformation.NONE), 64, 64).bakeRoot()));
         for (int i = 0; i < models.size(); i++) {
             EntityModel<?> model = models.get(i);
             model.young = false;
@@ -192,12 +199,17 @@ public final class ClientChecks {
             parts.forEach(part -> saved.put(part, new Snapshot(part)));
             boolean hasEmf = parts.stream().anyMatch(part -> part instanceof EMFModelPartWithState);
             if (!Boolean.getBoolean("ragdollSmoke.vanilla")) require(hasEmf, "Fresh model actually loaded: " + model.getClass().getSimpleName());
+            var originalEyes = RenderedModelExtractor.extract(model).parts().stream()
+                    .filter(part -> part.name().contains("eye") || part.name().contains("pupil"))
+                    .flatMap(part -> part.quads().stream()).toList();
+            int eyeQuads = originalEyes.size();
+            if (!baseline && !Boolean.getBoolean("ragdollSmoke.vanilla")) require(eyeQuads > 0, "original Fresh eye mesh exists");
             try (var first = EmfVanillaModelCompat.enter(model); var second = EmfVanillaModelCompat.enter(model)) {
                 if (baseline) { require(!first.active(), "original EMF compatibility unavailable"); continue; }
                 for (ModelPart part : parts(model)) if (part instanceof EMFModelPartWithState emf) require(emf.currentModelVariant == 0, "preserved vanilla state active");
                 var expected = RenderedModelExtractor.extract(plain.get(i));
                 var actual = RenderedModelExtractor.extract(model);
-                if (!byName(actual).equals(byName(expected))) {
+                if (!sameSkeleton(actual, expected)) {
                     StringBuilder debug = new StringBuilder();
                     for (var entry : Map.of("expected", expected, "actual", actual).entrySet()) {
                         debug.append(entry.getKey()).append('\n');
@@ -206,8 +218,20 @@ public final class ClientChecks {
                     }
                     java.nio.file.Files.writeString(new File(mc.gameDirectory, "geometry-" + model.getClass().getSimpleName() + ".txt").toPath(), debug);
                 }
-                require(byName(actual).equals(byName(expected)), "native skeleton geometry: " + model.getClass().getSimpleName());
-                require(byName(RenderedModelExtractor.extractAnimated(model)).equals(byName(RenderedModelExtractor.extractAnimated(plain.get(i)))), "animated pose geometry");
+                require(sameSkeleton(actual, expected), "native skeleton geometry: " + model.getClass().getSimpleName());
+                require(sameSkeleton(RenderedModelExtractor.extractAnimated(model), RenderedModelExtractor.extractAnimated(plain.get(i))), "animated pose geometry");
+                if (eyeQuads > 0) {
+                    int extra = actual.parts().stream().mapToInt(part -> part.quads().size()).sum()
+                            - expected.parts().stream().mapToInt(part -> part.quads().size()).sum();
+                    System.out.println("RAGDOLL EYES: " + model.getClass().getSimpleName() + " original=" + eyeQuads + " retained=" + extra);
+                    require(extra == (Boolean.getBoolean("ragdollSmoke.eyesBaseline") ? 0 : eyeQuads), "eye mesh retained on head");
+                    if (!Boolean.getBoolean("ragdollSmoke.eyesBaseline")) {
+                        var expectedParts = byName(expected);
+                        var retained = actual.parts().stream().flatMap(part -> part.quads()
+                                .subList(expectedParts.get(part.name()).quads().size(), part.quads().size()).stream()).toList();
+                        require(eyeVertices(retained).equals(eyeVertices(originalEyes)), "eye position and UV preserved");
+                    }
+                }
                 // Close in the native renderer's forward order, while another
                 // overlapping scope still owns these same parts.
                 first.close();
@@ -227,7 +251,7 @@ public final class ClientChecks {
                 try (var babyScope = EmfVanillaModelCompat.enter(model)) {
                     var actualBaby = RenderedModelExtractor.extract(model);
                     var expectedBaby = RenderedModelExtractor.extract(plain.get(i));
-                    if (!byName(actualBaby).equals(byName(expectedBaby))) {
+                    if (!sameSkeleton(actualBaby, expectedBaby)) {
                         StringBuilder debug = new StringBuilder("young=" + model.young + " expectedYoung=" + plain.get(i).young + "\n");
                         var transforms = Class.forName("dev.leo.sableplayerragdoll.mob.model.RenderedModelExtractor$AgeableTransforms");
                         var forModel = transforms.getDeclaredMethod("forModel", EntityModel.class); forModel.setAccessible(true);
@@ -239,7 +263,7 @@ public final class ClientChecks {
                         }
                         java.nio.file.Files.writeString(new File(mc.gameDirectory, "baby-" + model.getClass().getSimpleName() + ".txt").toPath(), debug);
                     }
-                    require(byName(actualBaby).equals(byName(expectedBaby)), "baby skeleton geometry");
+                    require(sameSkeleton(actualBaby, expectedBaby), "baby skeleton geometry");
                 }
                 model.young = false; plain.get(i).young = false;
             }
@@ -270,6 +294,26 @@ public final class ClientChecks {
 
     private static Map<String, ExtractedMobModel.ExtractedPart> byName(ExtractedMobModel model) {
         return model.parts().stream().collect(java.util.stream.Collectors.toMap(ExtractedMobModel.ExtractedPart::name, part -> part));
+    }
+
+    private static boolean sameSkeleton(ExtractedMobModel actual, ExtractedMobModel expected) {
+        var actualParts = byName(actual); var expectedParts = byName(expected);
+        if (!actualParts.keySet().equals(expectedParts.keySet())) return false;
+        for (var entry : expectedParts.entrySet()) {
+            var a = actualParts.get(entry.getKey()); var e = entry.getValue();
+            if (a.quads().size() < e.quads().size()) return false;
+            var base = new ExtractedMobModel.ExtractedPart(a.name(), a.parentName(), a.role(), a.attachment(),
+                    a.pose(), a.boxes(), a.quads().subList(0, e.quads().size()));
+            if (!base.equals(e)) return false;
+        }
+        return true;
+    }
+
+    private static Map<String, Long> eyeVertices(List<ExtractedMobModel.TexturedQuad> quads) {
+        return quads.stream().flatMap(quad -> quad.vertices().stream()).map(vertex ->
+                Math.round(vertex.x() * 10000) + ":" + Math.round(vertex.y() * 10000) + ":" + Math.round(vertex.z() * 10000)
+                        + ":" + Math.round(vertex.u() * 10000) + ":" + Math.round(vertex.v() * 10000))
+                .collect(java.util.stream.Collectors.groupingBy(java.util.function.Function.identity(), java.util.stream.Collectors.counting()));
     }
 
     private static void collect(ModelPart part, Set<ModelPart> result) throws Exception {

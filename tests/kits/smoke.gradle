@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('kitMods').get())
+        def phase = providers.gradleProperty('kitPhase').getOrElse('seed')
+        def originals = ['ftb-essentials-*.jar', 'ftb-library-*.jar', 'architectury-*.jar'].collect { pattern ->
+            def matches = fileTree(mods) { include pattern }.files
+            if (matches.size() != 1) throw new GradleException("Expected one ${pattern}")
+            matches.first()
+        }
+        def probe = sourceSets.create('kitSmoke') {
+            java.srcDir('tests/kits/src')
+            resources.srcDir('tests/kits/resources')
+            compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output + files(originals)
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        dependencies.add('localRuntime', files(originals) + files(tasks.named('jar')))
+        neoForge.mods { kit_smoke { sourceSet(probe) } }
+        def directory = file('build/kit-smoke/present')
+        def prepare = tasks.register('prepareKitSmoke') {
+            doLast {
+                if (phase == 'seed') {
+                    def target = directory.toPath().toAbsolutePath().normalize()
+                    if (!target.startsWith(layout.buildDirectory.get().asFile.toPath().toAbsolutePath().normalize()))
+                        throw new GradleException('Refusing to reset kit test directory outside build')
+                    delete(directory)
+                }
+                directory.mkdirs()
+                new File(directory, 'eula.txt').setText('eula=true\n', 'UTF-8')
+                new File(directory, 'server.properties').setText('level-name=' + (phase == 'second' ? 'kit-b' : 'kit-a') +
+                        '\nview-distance=2\nsimulation-distance=2\nserver-port=0\nonline-mode=false\n', 'UTF-8')
+            }
+        }
+        tasks.named('runServer') { dependsOn(prepare) }
+        neoForge.runs.named('server') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'kitSmoke.phase', phase
+            jvmArguments.add('-Xmx2G')
+        }
+    }
+}

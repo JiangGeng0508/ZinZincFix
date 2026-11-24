@@ -25,6 +25,9 @@ config="${mod_id}.lifecycle.mixins.json"
 [[mixins]]
 config="${mod_id}.powerfuljs.mixins.json"
 
+[[mixins]]
+config="${mod_id}.ftbessentials.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"

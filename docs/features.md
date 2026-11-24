@@ -4,6 +4,28 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
+## 1.1.2：Tree Physics / Create: Garnished 树冠兼容
+
+Create: Garnished 0.26-april-foods 的五种树叶本身已使用原版 `LeavesBlock` 并进入 `minecraft:leaves` 标签。Tree Physics 2.4 的树冠遍历还要求相邻叶片属于同一分组；原分组缺少 Garnished，而其自然树木会混用果实叶和普通叶，导致果实叶及其外侧的部分普通叶在物理化后留在世界中。
+
+通过 Tree Physics 原生资源合并补全四组关系：栗子 / 橡树、榛子 / 白桦、松子 / 云杉、普通 / 开花杏仁。保留原来的距离递增、不同树种区分、玩家放置叶片判定和物理组装逻辑。缺少对应模组时，分组中的未知方块会被原生加载器跳过。
+
+客户端另在叶片面剔除入口处理五种 Garnished 叶片与同组叶片的邻接面，原版和 Sodium 的 Fancy 路径均可使用；树冠外表面仍绘制，不合并其他树种或修改纹理。该补丁仅在发现 `creategarnished` 时启用。这里的 Fancy 指视频设置的树叶品质；资源包另加且未标记为可剔除面的繁茂叶片模型不在此修改范围内。验证见 [树冠回归测试](../tests/tree/README.md)。
+
+## 1.1.2：Fresh Animations 眼部与 Ragdoll
+
+Fresh Animations 使用单独的眼白、瞳孔面，而不只是原版头部贴图。现有 EMF 兼容会话切回原版骨架时移除了这些自定义子部件。会话现在捕获中性模型姿态下的眼部网格，按原模型坐标及 UV 映射至原版头部，随 Ragdoll 头部运动；仅用原版头部网格计算碰撞体、质量与部件关系。资源包在活体上的动画状态、网格、层级和变体仍在会话结束时完整恢复。
+
+原生提取、动画姿态、幼体变换、重叠会话、死亡 / 物理化 / 重放渲染及资源重载验证见 [Ragdoll 回归](../tests/ragdoll/README.md)。
+
+## 1.1.2：FTB Essentials 工具包跨存档
+
+FTB Essentials 2101.1.10 原来将工具包存入各世界的 `ftbessentials/data.snbt`，新世界没有该文件时还会跳过工具包加载。补丁将工具包定义持久化到当前游戏实例的 `config/zinzincfix/ftbessentials-kits.nbt`，同一实例中的单人存档均可读取；专用服务器使用自己的配置目录。`givemekit` 及工具包编辑命令沿用原模组，权限和玩家领取冷却记录维持原逻辑。
+
+新世界也会显式加载共享工具包，创建、覆盖和删除立即写入共享文件。首次进入单人世界时，自动从 `saves/*/ftbessentials/data.snbt` 导入旧工具包；后续打开旧世界时继续合并尚未导入的定义。原文件不修改，已有共享定义优先，重名的不同旧定义保存在共享文件的 `conflicts` 中；删除记录阻止旧世界的快照重新引入已删工具包，显式重建同名工具包会清除删除记录。
+
+共享文件原子写入，写前备份上一版为 `.nbt.bak`。存储保留原始 NBT，而不是每次把当前世界能识别的物品重新序列化，因此缺少某个物品或动态注册项的世界不会清空共享数据；不可读文件会保留，拒绝覆盖。补丁仅在发现 `ftbessentials` 时启用。验证见 [跨存档工具包回归](../tests/kits/README.md)。
+
 ## 1.1.1：Ji AFK Cinematic / Replay 输入兼容
 
 修复 `crash-2026-11-24_18.29.58-client.txt` 中 Ji AFK Cinematic 2.4.0-beta.1.1 的 `GameplayActivityMonitor.tick` 空指针。ReforgedPlayMod 0.3 的 `CameraEntity` 继承 `LocalPlayer`，其原版移动输入可能为空；活动监控原本仅检查玩家与世界是否存在，随后无条件读取 `player.input.getMoveVector()`。
@@ -282,7 +304,7 @@ python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautic
 .\gradlew.bat build
 ```
 
-将 `build/libs/zinzincfix-1.1.1.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
+将 `build/libs/zinzincfix-1.1.2.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters、Tree Physics 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标、树叶面剔除以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
 
 ## 游戏内复测
 

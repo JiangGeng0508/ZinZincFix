@@ -38,3 +38,7 @@ $packs = '-PragdollPacks=E:/App/PCL/.minecraft/versions/Aeronautics/resourcepack
 | 目标模组全部缺失 | 当前补丁正常到达主菜单，兼容会话标志未启用 |
 
 检查数含逐帧渲染断言，随帧率和运行时长变化。日志为 `build/ragdoll-analysis/{fresh,vanilla,baseline,absent}-client.log`；Fresh 环境的三张截图已检查。
+
+2026-11-24 / 1.1.2：1.1.1 对照版复现独立眼白 / 瞳孔网格丢失（僵尸 4、猪 4、鸡 2、村民 4 个面）。补丁版的 14 个面全部保留，位置及 UV 与原 Fresh 模型一致；原版骨架、碰撞尺寸和幼体变换仍逐项匹配。最终轮次通过 5,149 项检查，实际死亡、物理化、重放、资源重载和玩家尸体渲染通过，截图已检查。新增对照参数为 `-PragdollEyesBaseline`，日志为 `eyes-{baseline,final}-client.log`。
+
+补查马的复合头部：眼部绑定到实际头部子节点，沿用原碰撞骨架。包括马在内的五种模型共 18 个眼部面全部保留，位置 / UV、成年 / 幼体及重叠会话验证通过；这一轮完整回归通过 5,179 项检查，日志为 `eyes-composite-client.log`。无动画资源包的实际死亡 / 渲染回归通过 4,906 项检查，日志为 `eyes-vanilla-client.log`。

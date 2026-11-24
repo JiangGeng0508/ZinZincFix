@@ -30,6 +30,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.subtleeffects", "subtle_effects"),
             Map.entry("client.replaymod", "reforgedplaymod"),
             Map.entry("client.afkcinematic", "ji_afk_cinematic"),
+            Map.entry("client.garnished", "creategarnished"),
+            Map.entry("ftbessentials", "ftbessentials"),
             Map.entry("client.sodiumdynamiclights", "sodiumdynamiclights"),
             Map.entry("client.ragdoll", "sable_player_ragdoll"),
             Map.entry("simulatedcoasters", "simulatedcoasters"));
