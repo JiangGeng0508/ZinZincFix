@@ -22,11 +22,14 @@ allprojects {
         }
         neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
         if (!absent) dependencies.add('localRuntime', files(originals))
-        dependencies.add('localRuntime', baseline ? files('build/libs/zinzincfix-1.0.17.jar')
+        dependencies.add('localRuntime', providers.gradleProperty('ragdollPatchJar').isPresent() ? files(providers.gradleProperty('ragdollPatchJar').get())
+                : baseline ? files('build/libs/zinzincfix-1.0.17.jar')
                 : eyesBaseline ? files('build/libs/zinzincfix-1.1.1.jar') : files(tasks.named('jar')))
         neoForge.mods { ragdoll_smoke { sourceSet(probe) } }
         def mode = absent ? 'absent' : baseline ? 'baseline' : vanilla ? 'vanilla' : 'fresh'
-        def directory = file("build/ragdoll-smoke/${mode}")
+        def eyeProbe = providers.gradleProperty('ragdollEyeProbe').isPresent()
+        def mouthProbe = providers.gradleProperty('ragdollMouthProbe').isPresent()
+        def directory = file("build/ragdoll-smoke/${eyeProbe || mouthProbe ? 'eyes/' + System.currentTimeMillis() : mode}")
         def prepare = tasks.register('prepareRagdollSmoke') {
             doLast {
                 directory.mkdirs()
@@ -39,7 +42,7 @@ allprojects {
                         resourceNames.add('file/' + name)
                     }
                 }
-                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:5\nmaxFps:60\npauseOnLostFocus:false\nresourcePacks:' +
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:5\nsimulationDistance:5\nmaxFps:60\npauseOnLostFocus:false\nresourcePacks:' +
                         groovy.json.JsonOutput.toJson(resourceNames) + '\n', 'UTF-8')
             }
         }
@@ -51,7 +54,12 @@ allprojects {
             systemProperty 'ragdollSmoke.vanilla', vanilla.toString()
             systemProperty 'ragdollSmoke.absent', absent.toString()
             systemProperty 'ragdollSmoke.eyesBaseline', eyesBaseline.toString()
+            systemProperty 'ragdollSmoke.eyeProbe', (eyeProbe || mouthProbe).toString()
+            systemProperty 'ragdollSmoke.mouthProbe', mouthProbe.toString()
+            systemProperty 'ragdollSmoke.mouthMissingExpected', providers.gradleProperty('ragdollMouthMissingExpected').isPresent().toString()
+            systemProperty 'ragdollSmoke.eyeMissingExpected', providers.gradleProperty('ragdollEyeMissingExpected').isPresent().toString()
             jvmArguments.add('-Xmx3G')
+            jvmArguments.add('-XX:ActiveProcessorCount=4')
             systemProperty 'mixin.debug.export', 'true'
         }
     }

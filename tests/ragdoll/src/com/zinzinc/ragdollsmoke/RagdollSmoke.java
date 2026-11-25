@@ -22,6 +22,7 @@ public final class RagdollSmoke {
     private static int frames;
 
     public RagdollSmoke() {
+        if (!Boolean.getBoolean("ragdollSmoke.absent")) ClientChecks.installCorpseLifetimeGuard();
         Thread watchdog = new Thread(() -> {
             try { Thread.sleep(300_000); } catch (InterruptedException ignored) { return; }
             System.err.println("RAGDOLL FAIL: watchdog timeout"); finish(1);

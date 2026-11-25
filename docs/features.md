@@ -4,6 +4,20 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
+## 1.1.5：Fresh Animations 独立嘴部
+
+羊和村民的嘴部是独立平面，位于自定义头部或脸部子节点中。兼容层现在保留 `mouth`、`jaw`、`lip`、`tongue` 分支，与眼白、瞳孔一起按头部局部坐标绑定，沿用原 UV，并排除在碰撞体和质量计算之外。村民的完整脸部方块位于名为 `nose` 的部件中，按这个脸部坐标定位，不把小鼻子作为整个头部。
+
+眼部和嘴部分别进行最终渲染像素对照，保证关闭嘴部网格的对照不会同时隐藏眼睛。猪的原有立体鼻嘴继续由原版骨架渲染。验证范围见 [Ragdoll 验证](../tests/ragdoll/README.md)。
+
+## 1.1.4：Fresh Animations 的独立眼部绑定补修
+
+猪和羊的 Fresh Animations 眼白、瞳孔位于自定义 `head2` 的子节点，使用生物主贴图。`head2` 挂在身体下，其默认变换继承了身体的 90° 旋转。此前按整个模型空间保存眼部几何，虽保留了网格和 UV，却让眼部平面仍横向放置并远离原版物理头部，实际渲染不可见。
+
+现在按眼部所属的自定义头部局部坐标迁移，抵消身体等父级变换，并按主头部方块的范围映射到原版头部表面。主头部范围不包含鼻子、帽子等额外方块，避免复合头部拉伸眼睛。保留眼部 UV、原版骨架和碰撞体；眼睛继续跟随 Ragdoll 的头部运动，结束兼容会话后恢复活体 Fresh 模型。
+
+验证补充了实际 Ragdoll 渲染器的头部近景与像素对照，覆盖成年 / 幼年猪、未剪毛 / 剪毛羊；对照绘制时仅关闭眼部网格，用以确认眼白和瞳孔真正出现在最终画面中，而不只检查网格数。范围及结果见 [Ragdoll 验证](../tests/ragdoll/README.md)。
+
 ## 1.1.3：Replay 录制按钮与 Spatial GUI
 
 ReforgedPlayMod 0.3 的两个暂停菜单录制按钮原本位于独立的 jGui 面板中，Spatial GUI 变换暂停菜单时无法让它们一起移动。补丁将按钮加入原生 Screen 的渲染、输入与旁白控件集合，录制行随退出按钮的位置和宽度更新，重新初始化菜单时重新建立控件。
@@ -324,7 +338,7 @@ python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautic
 .\gradlew.bat build
 ```
 
-将 `build/libs/zinzincfix-1.1.3.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters、Tree Physics 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标、树叶面剔除以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
+将 `build/libs/zinzincfix-1.1.5.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters、Tree Physics 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标、树叶面剔除以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
 
 ## 游戏内复测
 

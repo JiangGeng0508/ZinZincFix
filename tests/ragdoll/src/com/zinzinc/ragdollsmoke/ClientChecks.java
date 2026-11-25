@@ -29,6 +29,7 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.HorseModel;
 import net.minecraft.client.model.PigModel;
+import net.minecraft.client.model.SheepModel;
 import net.minecraft.client.model.VillagerModel;
 import net.minecraft.client.model.ZombieModel;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -58,11 +59,32 @@ public final class ClientChecks {
     private static volatile int[] mobIds;
     private static final Set<String> rendered = new HashSet<>(), replayed = new HashSet<>();
     private static final List<Mob> serverMobs = new ArrayList<>();
-    private static final Set<String> EXPECTED = Set.of("minecraft:zombie", "minecraft:pig", "minecraft:chicken", "minecraft:villager");
+    private static final Set<String> EXPECTED = Set.of("minecraft:zombie", "minecraft:pig", "minecraft:sheep", "minecraft:chicken", "minecraft:villager");
+
+    public static void installCorpseLifetimeGuard() {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ClientChecks::keepTestCorpse);
+    }
+
+    private static void keepTestCorpse(dev.leo.sableplayerragdoll.mob.api.MobRagdollEndEvent event) {
+        if (!serverMobs.contains(event.entity()) || event.reason() != dev.leo.sableplayerragdoll.mob.api.MobRagdollEndEvent.Reason.ENTITY_DEATH) return;
+        var level = (net.minecraft.server.level.ServerLevel) event.entity().level();
+        // Native death corpses last only five seconds. Resource reloads can
+        // take longer on a busy machine, so preserve only this test's corpses.
+        for (var block : dev.leo.sableplayerragdoll.physics.RagdollBlockOwnership.loadedBlocks(level)) {
+            if (block instanceof MobRagdollPartBlockEntity corpse) {
+                corpse.ragdollIdentity().lifetime(level.getGameTime(), "TIMED", null, level.getGameTime() + 12_000);
+                corpse.setChanged();
+            }
+        }
+    }
 
     public static void frame() throws Exception {
         Minecraft mc = Minecraft.getInstance();
         if (phase == 0 && ++frames > 20) {
+            if (Boolean.getBoolean("ragdollSmoke.eyeProbe")) {
+                if (Boolean.getBoolean("ragdollSmoke.mouthProbe")) MouthChecks.run();
+                EyeChecks.run(); RagdollSmoke.finish(0); return;
+            }
             boolean baseline = Boolean.getBoolean("ragdollSmoke.baseline");
             timingChecks(baseline);
             modelChecks(baseline);
@@ -85,10 +107,10 @@ public final class ClientChecks {
                     level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
                     level.setDayTime(18000);
                     int index = 0;
-                    for (var type : List.of(EntityType.ZOMBIE, EntityType.PIG, EntityType.CHICKEN, EntityType.VILLAGER)) {
+                    for (var type : List.of(EntityType.ZOMBIE, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN, EntityType.VILLAGER)) {
                         Mob mob = (Mob) type.create(level);
                         mob.setNoAi(true);
-                        mob.moveTo(player.getX() + (index++ - 1.5) * 1.5, player.getY(), player.getZ() + 5, 180, 0);
+                        mob.moveTo(player.getX() + (index++ - 2) * 1.5, player.getY(), player.getZ() + 5, 180, 0);
                         require(level.addFreshEntity(mob), "spawned test mob"); serverMobs.add(mob);
                     }
                     mobIds = serverMobs.stream().mapToInt(Entity::getId).toArray();
@@ -101,7 +123,7 @@ public final class ClientChecks {
                 for (var mob : serverMobs) mob.hurt(mob.damageSources().playerAttack(player), Float.MAX_VALUE);
             });
         } else if (phase == 2 && replayed.containsAll(EXPECTED) && ++frames > 30) {
-            require(rendered.containsAll(EXPECTED), "all four mob ragdolls rendered");
+            require(rendered.containsAll(EXPECTED), "all five mob ragdolls rendered");
             screenshot("mobs.png");
             System.out.println("RAGDOLL MOB PASS: original death/extraction/physics/replay render for " + replayed);
             phase = 3;
@@ -185,11 +207,13 @@ public final class ClientChecks {
         List<EntityModel<?>> models = List.of(new ZombieModel<>(mc.getEntityModels().bakeLayer(ModelLayers.ZOMBIE)),
                 new PigModel<>(mc.getEntityModels().bakeLayer(ModelLayers.PIG)), new ChickenModel<>(mc.getEntityModels().bakeLayer(ModelLayers.CHICKEN)),
                 new VillagerModel<>(mc.getEntityModels().bakeLayer(ModelLayers.VILLAGER)),
-                new HorseModel<>(mc.getEntityModels().bakeLayer(ModelLayers.HORSE)));
+                new HorseModel<>(mc.getEntityModels().bakeLayer(ModelLayers.HORSE)),
+                new SheepModel<>(mc.getEntityModels().bakeLayer(ModelLayers.SHEEP)));
         List<EntityModel<?>> plain = List.of(new ZombieModel<>(LayerDefinition.create(HumanoidModel.createMesh(CubeDeformation.NONE, 0), 64, 64).bakeRoot()),
                 new PigModel<>(PigModel.createBodyLayer(CubeDeformation.NONE).bakeRoot()), new ChickenModel<>(ChickenModel.createBodyLayer().bakeRoot()),
                 new VillagerModel<>(LayerDefinition.create(VillagerModel.createBodyModel(), 64, 64).bakeRoot()),
-                new HorseModel<>(LayerDefinition.create(HorseModel.createBodyMesh(CubeDeformation.NONE), 64, 64).bakeRoot()));
+                new HorseModel<>(LayerDefinition.create(HorseModel.createBodyMesh(CubeDeformation.NONE), 64, 64).bakeRoot()),
+                new SheepModel<>(SheepModel.createBodyLayer().bakeRoot()));
         for (int i = 0; i < models.size(); i++) {
             EntityModel<?> model = models.get(i);
             model.young = false;
@@ -200,10 +224,12 @@ public final class ClientChecks {
             boolean hasEmf = parts.stream().anyMatch(part -> part instanceof EMFModelPartWithState);
             if (!Boolean.getBoolean("ragdollSmoke.vanilla")) require(hasEmf, "Fresh model actually loaded: " + model.getClass().getSimpleName());
             var originalEyes = RenderedModelExtractor.extract(model).parts().stream()
-                    .filter(part -> part.name().contains("eye") || part.name().contains("pupil"))
+                    .filter(part -> part.name().startsWith("EMF_"))
+                    .filter(part -> part.name().contains("eye") || part.name().contains("pupil") || part.name().contains("mouth")
+                            || part.name().contains("jaw") || part.name().endsWith("_lip") || part.name().endsWith("_lips") || part.name().contains("tongue"))
                     .flatMap(part -> part.quads().stream()).toList();
             int eyeQuads = originalEyes.size();
-            if (!baseline && !Boolean.getBoolean("ragdollSmoke.vanilla")) require(eyeQuads > 0, "original Fresh eye mesh exists");
+            if (!baseline && !Boolean.getBoolean("ragdollSmoke.vanilla")) require(eyeQuads > 0, "original Fresh facial mesh exists");
             try (var first = EmfVanillaModelCompat.enter(model); var second = EmfVanillaModelCompat.enter(model)) {
                 if (baseline) { require(!first.active(), "original EMF compatibility unavailable"); continue; }
                 for (ModelPart part : parts(model)) if (part instanceof EMFModelPartWithState emf) require(emf.currentModelVariant == 0, "preserved vanilla state active");
@@ -223,13 +249,13 @@ public final class ClientChecks {
                 if (eyeQuads > 0) {
                     int extra = actual.parts().stream().mapToInt(part -> part.quads().size()).sum()
                             - expected.parts().stream().mapToInt(part -> part.quads().size()).sum();
-                    System.out.println("RAGDOLL EYES: " + model.getClass().getSimpleName() + " original=" + eyeQuads + " retained=" + extra);
-                    require(extra == (Boolean.getBoolean("ragdollSmoke.eyesBaseline") ? 0 : eyeQuads), "eye mesh retained on head");
+                    System.out.println("RAGDOLL FACE: " + model.getClass().getSimpleName() + " original=" + eyeQuads + " retained=" + extra);
+                    require(extra == (Boolean.getBoolean("ragdollSmoke.eyesBaseline") ? 0 : eyeQuads), "facial mesh retained on head");
                     if (!Boolean.getBoolean("ragdollSmoke.eyesBaseline")) {
                         var expectedParts = byName(expected);
                         var retained = actual.parts().stream().flatMap(part -> part.quads()
                                 .subList(expectedParts.get(part.name()).quads().size(), part.quads().size()).stream()).toList();
-                        require(eyeVertices(retained).equals(eyeVertices(originalEyes)), "eye position and UV preserved");
+                        require(eyeUVs(retained).equals(eyeUVs(originalEyes)), "facial UVs preserved while binding to the physical head");
                     }
                 }
                 // Close in the native renderer's forward order, while another
@@ -309,10 +335,9 @@ public final class ClientChecks {
         return true;
     }
 
-    private static Map<String, Long> eyeVertices(List<ExtractedMobModel.TexturedQuad> quads) {
+    private static Map<String, Long> eyeUVs(List<ExtractedMobModel.TexturedQuad> quads) {
         return quads.stream().flatMap(quad -> quad.vertices().stream()).map(vertex ->
-                Math.round(vertex.x() * 10000) + ":" + Math.round(vertex.y() * 10000) + ":" + Math.round(vertex.z() * 10000)
-                        + ":" + Math.round(vertex.u() * 10000) + ":" + Math.round(vertex.v() * 10000))
+                Math.round(vertex.u() * 10000) + ":" + Math.round(vertex.v() * 10000))
                 .collect(java.util.stream.Collectors.groupingBy(java.util.function.Function.identity(), java.util.stream.Collectors.counting()));
     }
 

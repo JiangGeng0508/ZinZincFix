@@ -16,17 +16,27 @@ import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
-/** Keeps neutral eye geometry on the preserved head without adding physics bodies. */
+/** Binds neutral eye and mouth geometry in the custom head's frame without adding physics bodies. */
 public final class EmfRagdollEyes {
     private static final Field POLYGONS = cubeField();
+    private static final java.util.regex.Pattern LIP_NAME = java.util.regex.Pattern.compile(
+            "(?:^|_)(?:(?:upper|lower|left|right|r|l)_?)?lips?\\d*(?:_|$)");
+    private static final ClassValue<Boolean> CUSTOM_PART = new ClassValue<>() {
+        @Override protected Boolean computeValue(Class<?> type) {
+            for (Class<?> parent = type; parent != null; parent = parent.getSuperclass())
+                if (parent.getName().equals("traben.entity_model_features.models.parts.EMFModelPartCustom")) return true;
+            return false;
+        }
+    };
     private EmfRagdollEyes() {}
 
     static Capture capture(EntityModel<?> model) {
         ModelPart head = head(model);
         if (head == null) return new Capture(null, List.of());
         List<Eye> eyes = new ArrayList<>();
+        Map<ModelPart, Matrix4f> poses = new IdentityHashMap<>();
         for (ModelPart root : roots(model))
-            collect(root, "", false, new Matrix4f(), new IdentityHashMap<>(), eyes);
+            collect(root, root == head ? "head" : "", null, new Matrix4f(), null, poses, eyes);
         return new Capture(head, List.copyOf(eyes));
     }
 
@@ -62,15 +72,26 @@ public final class EmfRagdollEyes {
         return null;
     }
 
-    private static void collect(ModelPart part, String name, boolean eyeBranch, Matrix4f parent,
+    private static void collect(ModelPart part, String name, Feature branch, Matrix4f parent, HeadFrame head,
             Map<ModelPart, Matrix4f> poses, List<Eye> eyes) {
         if (poses.containsKey(part)) return;
         Matrix4f pose = transform(parent, part);
         poses.put(part, pose);
         String id = name.toLowerCase(Locale.ROOT);
-        boolean eye = eyeBranch || id.contains("eye") || id.contains("pupil");
-        if (eye) for (ModelPart.Cube cube : EmfRagdollCompat.cubes(part)) eyes.add(new Eye(cube, pose));
-        EmfRagdollCompat.children(part).forEach((childName, child) -> collect(child, childName, eye, pose, poses, eyes));
+        boolean customMouth = CUSTOM_PART.get(part.getClass()) && (id.contains("mouth") || id.contains("jaw")
+                || LIP_NAME.matcher(id).find() || id.contains("tongue"));
+        // A preserved vanilla upper_mouth (for example a horse's muzzle)
+        // is already rendered by the skeleton and must not be copied again.
+        Feature feature = id.contains("eye") || id.contains("pupil") ? Feature.EYE : customMouth ? Feature.MOUTH : branch;
+        Bounds bounds = largestCube(part);
+        // Fresh's villager face is a full head box in a part called "nose".
+        // Its small nose2 child must not replace that frame.
+        boolean faceBox = head == null && id.contains("nose") && bounds != null
+                && bounds.maxX - bounds.x >= 4 && bounds.maxY - bounds.y >= 4 && bounds.maxZ - bounds.z >= 4;
+        if (feature == null && (id.contains("head") || id.contains("skull") || faceBox) && bounds != null) head = new HeadFrame(pose, bounds);
+        if (feature != null) for (ModelPart.Cube cube : EmfRagdollCompat.cubes(part)) eyes.add(new Eye(cube, pose, head, feature));
+        HeadFrame owner = head;
+        EmfRagdollCompat.children(part).forEach((childName, child) -> collect(child, childName, feature, pose, owner, poses, eyes));
     }
 
     private static Matrix4f transform(Matrix4f parent, ModelPart part) {
@@ -86,7 +107,30 @@ public final class EmfRagdollEyes {
         catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
     }
 
-    private record Eye(ModelPart.Cube cube, Matrix4f pose) {}
+    private static Bounds largestCube(ModelPart part) {
+        ModelPart.Cube largest = null;
+        float largestVolume = 0;
+        for (ModelPart.Cube cube : EmfRagdollCompat.cubes(part)) {
+            if (cube instanceof EyeCube) continue;
+            float volume = (cube.maxX - cube.minX) * (cube.maxY - cube.minY) * (cube.maxZ - cube.minZ);
+            // The main head box defines the face; a snout or hat must not
+            // stretch eyes across the whole composite head's bounding box.
+            if (volume > largestVolume) { largest = cube; largestVolume = volume; }
+        }
+        return largest == null ? null : new Bounds(largest.minX, largest.minY, largest.minZ, largest.maxX, largest.maxY, largest.maxZ);
+    }
+
+    private record Bounds(float x, float y, float z, float maxX, float maxY, float maxZ) {
+        Matrix4f from(Bounds source) {
+            return new Matrix4f().translate(x / 16, y / 16, z / 16)
+                    .scale((maxX - x) / (source.maxX - source.x), (maxY - y) / (source.maxY - source.y),
+                            (maxZ - z) / (source.maxZ - source.z))
+                    .translate(-source.x / 16, -source.y / 16, -source.z / 16);
+        }
+    }
+    private record HeadFrame(Matrix4f pose, Bounds bounds) {}
+    private enum Feature { EYE, MOUTH }
+    private record Eye(ModelPart.Cube cube, Matrix4f pose, HeadFrame head, Feature feature) {}
 
     static record Capture(ModelPart head, List<Eye> eyes) {
         void attach(EntityModel<?> model) {
@@ -96,18 +140,25 @@ public final class EmfRagdollEyes {
             ModelPart anchor = EmfRagdollCompat.children(head).getOrDefault("head", head);
             if (EmfRagdollCompat.cubes(anchor).isEmpty()) return;
             Map<ModelPart, Matrix4f> poses = new IdentityHashMap<>();
-            for (ModelPart root : roots(model)) collect(root, "", false, new Matrix4f(), poses, new ArrayList<>());
+            for (ModelPart root : roots(model)) collect(root, "", null, new Matrix4f(), null, poses, new ArrayList<>());
             Matrix4f headPose = poses.get(anchor);
             if (headPose == null) return;
             Matrix4f inverse = new Matrix4f(headPose).invert();
             List<ModelPart.Cube> cubes = new ArrayList<>(EmfRagdollCompat.cubes(anchor));
             if (cubes.stream().anyMatch(cube -> cube instanceof EyeCube)) return;
-            for (Eye eye : eyes) cubes.add(new EyeCube(eye.cube, new Matrix4f(inverse).mul(eye.pose)));
+            Bounds target = largestCube(anchor);
+            for (Eye eye : eyes.stream().sorted(java.util.Comparator.comparing(Eye::feature)).toList()) {
+                // Fresh's head2 can live below a rotated body. Undo that
+                // entire parent chain before fitting its face onto this head.
+                Matrix4f transform = eye.head == null || target == null ? new Matrix4f(inverse).mul(eye.pose)
+                        : target.from(eye.head.bounds).mul(new Matrix4f(eye.head.pose).invert()).mul(eye.pose);
+                cubes.add(eye.feature == Feature.MOUTH ? new MouthCube(eye.cube, transform) : new EyeCube(eye.cube, transform));
+            }
             EmfRagdollCompat.setCubes(anchor, cubes);
         }
     }
 
-    private static final class EyeCube extends ModelPart.Cube {
+    private static class EyeCube extends ModelPart.Cube {
         private final ModelPart.Cube source;
         private final Matrix4f transform;
         private final Matrix3f normal;
@@ -123,6 +174,15 @@ public final class EmfRagdollEyes {
             PoseStack.Pose transformed = pose.copy();
             transformed.pose().mul(transform); transformed.normal().mul(normal);
             source.compile(transformed, consumer, light, overlay, color);
+        }
+    }
+
+    private static final class MouthCube extends EyeCube {
+        MouthCube(ModelPart.Cube source, Matrix4f transform) { super(source, transform); }
+
+        @Override
+        public void compile(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, int color) {
+            super.compile(pose, consumer, light, overlay, color);
         }
     }
 }
