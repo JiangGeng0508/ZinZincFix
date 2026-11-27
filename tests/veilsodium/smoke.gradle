@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def smoke = sourceSets.create('veilSodiumSmoke') {
+            java.srcDir('tests/veilsodium/src')
+            compileClasspath += sourceSets.main.compileClasspath
+            runtimeClasspath = output + sourceSets.main.compileClasspath
+        }
+        tasks.register('veilSodiumTest', JavaExec) {
+            group = 'verification'
+            description = 'Transforms the real Veil 4.3.2 Sodium mixin against Sodium 0.8.14-beta.2 bytecode.'
+            classpath = smoke.runtimeClasspath
+            mainClass = 'com.zinzinc.veilsodiumsmoke.TransformCheck'
+            args projectDir.absolutePath, providers.gradleProperty('veilSodiumMods').get()
+            systemProperty 'java.awt.headless', 'true'
+        }
+    }
+}

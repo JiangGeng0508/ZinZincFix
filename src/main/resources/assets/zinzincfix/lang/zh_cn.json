@@ -1,4 +1,6 @@
 {
+  "zinzincfix.playtime.total": "本实例总游玩时间：%1$s 小时 %2$s 分 %3$s 秒",
+  "zinzincfix.playtime.unavailable": "本实例总游玩时间暂时无法读取",
   "zinzincfix.replay.recovery.title": "恢复录制文件",
   "zinzincfix.replay.recovery.discard": "放弃恢复",
   "zinzincfix.replay.recovery.recovering": "正在恢复录制"

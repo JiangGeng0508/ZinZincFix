@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def probe = sourceSets.create('playtimeSmoke') {
+            java.srcDir('tests/playtime/src')
+            resources.srcDir('tests/playtime/resources')
+            compileClasspath += sourceSets.main.compileClasspath
+        }
+        tasks.register('playtimeProbeJar', Jar) {
+            archiveFileName = 'playtime-probe.jar'
+            destinationDirectory = layout.buildDirectory.dir('playtime-smoke')
+            from(probe.output)
+        }
+        def storeChecks = sourceSets.create('playtimeStoreChecks') {
+            java.srcDir('tests/playtime/store')
+            compileClasspath += sourceSets.main.output
+            runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath.filter {
+                it.name.startsWith('gson-') || it.name.startsWith('logging-') || it.name.startsWith('slf4j-api-')
+            }
+        }
+        tasks.register('checkPlaytimeStore', JavaExec) {
+            dependsOn(storeChecks.classesTaskName)
+            classpath = storeChecks.runtimeClasspath
+            mainClass = 'com.zinzinc.chorefix.client.playtime.StoreChecks'
+            def directory = layout.buildDirectory.dir('playtime-smoke').get().asFile
+            args(directory)
+            doFirst { directory.mkdirs() }
+        }
+    }
+}

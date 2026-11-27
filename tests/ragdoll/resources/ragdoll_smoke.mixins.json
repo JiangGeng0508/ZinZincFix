@@ -3,6 +3,6 @@
   "package": "com.zinzinc.ragdollsmoke.mixin",
   "plugin": "com.zinzinc.ragdollsmoke.TestPlugin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["MinecraftFrameMixin", "MobRendererMixin", "PlayerRendererMixin", "BlockRendererMixin", "EyeCubeMixin", "MouthCubeMixin"],
+  "client": ["MinecraftFrameMixin", "MobRendererMixin", "PlayerRendererMixin", "BlockRendererMixin", "EyeCubeMixin", "MouthCubeMixin", "BrowCubeMixin"],
   "injectors": {"defaultRequire": 1}
 }

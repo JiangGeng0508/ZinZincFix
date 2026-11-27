@@ -28,6 +28,12 @@ config="${mod_id}.powerfuljs.mixins.json"
 [[mixins]]
 config="${mod_id}.ftbessentials.mixins.json"
 
+[[mixins]]
+config="${mod_id}.ccmodern.mixins.json"
+
+[[mixins]]
+config="${mod_id}.createfood.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"

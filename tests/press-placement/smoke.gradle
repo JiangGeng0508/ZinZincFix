@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def smoke = sourceSets.create('pressPlacementSmoke') {
+            java.srcDir('tests/press-placement/src')
+            resources.srcDir('tests/press-placement/resources')
+            compileClasspath += sourceSets.main.compileClasspath + files(fileTree(
+                    providers.gradleProperty('pressMods').get()) { include 'jei-*.jar' }.singleFile)
+        }
+        tasks.register('pressPlacementProbeJar', Jar) {
+            archiveFileName = 'press-placement-probe.jar'
+            destinationDirectory = layout.buildDirectory.dir('press-placement')
+            from(smoke.output)
+        }
+    }
+}

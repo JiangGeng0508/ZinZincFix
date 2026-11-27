@@ -7,5 +7,7 @@
   "xaeroplus_map_drag": "coremods/xaeroplus_map_drag.js",
   "kubejs_create_codecs": "coremods/kubejs_create_codecs.js",
   "timescalelib_emf": "coremods/timescalelib_emf.js",
-  "oreganized_tnm": "coremods/oreganized_tnm.js"
+  "oreganized_tnm": "coremods/oreganized_tnm.js",
+  "veil_sodium_quad": "coremods/veil_sodium_0814.js",
+  "createbetterfps_vertex_writer": "coremods/createbetterfps_vertex_writer.js"
 }

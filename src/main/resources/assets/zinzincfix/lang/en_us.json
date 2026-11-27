@@ -1,4 +1,6 @@
 {
+  "zinzincfix.playtime.total": "Instance playtime: %1$s h %2$s m %3$s s",
+  "zinzincfix.playtime.unavailable": "Instance playtime unavailable",
   "zinzincfix.replay.recovery.title": "Recover recording",
   "zinzincfix.replay.recovery.discard": "Discard recovery",
   "zinzincfix.replay.recovery.recovering": "Recovering recording"

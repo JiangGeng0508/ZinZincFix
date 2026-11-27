@@ -47,7 +47,9 @@ allprojects {
             dependencies.add('localRuntime', files(adapted).builtBy(adapter))
             dependencies.add('localRuntime', files(groups.exit.tail().collect(find)))
         } else dependencies.add('localRuntime', files(groups[mode].collect(find)))
-        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        def patchJar = providers.gradleProperty('compatPatchJar')
+        if (patchJar.isPresent()) dependencies.add('localRuntime', files(file(patchJar.get())))
+        else if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
         neoForge.mods { uiweather_smoke { sourceSet(probe) } }
         def directory = file("build/uiweather-smoke/${mode}/${baseline ? 'baseline' : 'patched'}/${System.currentTimeMillis()}")
         def prepare = tasks.register('prepareUiWeatherSmoke') {

@@ -4,6 +4,46 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
+## 1.1.12 跨存档累计游玩时间
+
+安装 World Play Time 后，单人游戏选档界面会在标题下显示「本实例总游玩时间」。首次打开选档界面或直接启动本地世界时，补丁汇总已有存档中各玩家的 `minecraft:play_time`。备份目录和压缩包位于 `saves` 外时会自动跳过。如果 `saves` 中也放了世界副本，可在首次导入前创建 UTF-8 文件 `config/zinzincfix-playtime-exclude.txt`，每行填写一个要跳过的存档文件夹原名。排除项只影响导入，今后在该世界新玩的时间仍会累计。
+
+之后每次进入本地世界都从玩家进档时的原版统计值开始计算增量。单人暂停会停表，向局域网开放时按本地世界中各玩家的游玩时间相加。连接外部服务器的时间由 World Play Time 单独记录。复制、恢复或删除世界后都沿用同一份总数。
+
+累计数据保存在实例目录的 `data/zinzincfix/playtime.json` 中，以 64 位整数记录游戏刻。每 1200 个服务端游戏刻及正常退档时写入，使用文件锁和原子替换。备份或迁移整合包实例时可一并保留这个文件。
+
+测试环境及复现步骤见[跨存档计时验证](../tests/playtime/README.md)。
+
+## 1.1.11 液压机配方与方块放置
+
+DnDesires 的液压机在加热和超级加热配方中绘制烈焰人燃烧室。Create Better FPS 1.1.5 的共用顶点提交方法仍调用 `VertexBufferWriter.push`。补丁检查已加载的 Sodium 接口，在旧签名缺失且新签名存在时，将该调用改为 `sodium$push`。JEI 以及 EMI 的 JEI 桥接页面均沿用原配方、热量条件和动画。
+
+Create: Food 3.1.0 在方块交互阶段把点击的方块和手持物品作为两个输入尝试匹配工作台配方。两块石头正好匹配石质压力板，底块便被替换。在通用展示加工入口，补丁用被点击方块的食物组件、`c:foods` 标签、蛋糕类型以及 Create: Food 自己的展示注册表判断是否继续匹配。容器、餐盘等专有处理和食物排除配置继续使用模组自身的逻辑。
+
+复测环境与结果见[液压机和方块放置验证](../tests/press-placement/README.md)。
+
+## 1.1.10：Veil / Sodium 0.8.14 水流渲染
+
+Sodium 0.8.14-beta.2 把 `ModelQuadView` 的接口方法改成了 `sodium$getTexV`、`sodium$getFaceNormal` 等带前缀的名称。Sable 2.0.6 内嵌的 Veil 4.3.2 仍按旧接口编写 `DefaultFluidRendererMixin`：注入点还指向 `getTexV(I)F`，回调体也仍调用 `getFaceNormal()I`。`writeQuad` 找不到注入目标时会直接导致客户端启动失败；即使只修注入点，回调也会在渲染水流时抛出 `NoSuchMethodError`。
+
+补丁同时改写这两处，并且只处理 `DefaultFluidRendererMixin.bufferNormal` 中精确匹配的那一个注入目标和一个 `ModelQuadView.getFaceNormal` 调用。其他 Veil Sodium Mixin、Sodium 自身字节码和第三方 JAR 都不修改。启用条件是 `veil` 与 `sodium` 同时存在，并优先读取 Sodium 实际的 `ModelQuadView` 类确认存在 `sodium$getTexV(I)F`；读不到时退回版本比较，无法确认版本则不启用。关闭任一条件时 Coremod 返回原 `ClassNode`。
+
+字节码定向验证见 [Veil / Sodium 回归](../tests/veilsodium/README.md)。真实实例中进入世界后的水流与光影渲染仍需在完整整合包中确认。
+
+## 1.1.7：Last World Panorama / Iris 与清聊天指令
+
+Last World Panorama 创建 1024×1024 临时目标拍摄六面全景，但 Iris 的默认管线和光影管线都从主渲染目标获取缓冲与尺寸，把世界绘制切回原主目标，导致临时目标只剩清屏雾色。关闭光影仍会触发默认管线，单独安装 Sodium 没有这个问题。
+
+拍摄每一面时暂时将主渲染目标指向 Panorama 的原临时缓冲，让 Iris 的颜色、深度和尺寸一致；绘制结束或异常时恢复原对象，原模组继续负责六面读取、保存、贴图加载、相机和窗口恢复。继续沿用 Seamless 退出回调排队补丁，不修改玩家配置和原模组 JAR。范围及验证见 [全景截图验证](../tests/panorama/README.md)。
+
+新增客户端指令 `/clearchat` 和 `/zinzincfix clearchat`，调用原版 F3+D 的 `ChatComponent.clearMessages(false)`。清除收到的消息、显示行和待删除消息，保留按上箭头可访问的已发送输入历史，后续消息正常显示。执行不发送到服务器、不需要管理员权限，也不额外添加清理提示。脑损伤效果保留 Oreganized 原有贴图和等级强度。
+
+## 1.1.6：Fresh Animations 独立眉毛
+
+Fresh Animations 的村民、灾厄村民等模型使用独立的 `brow`、`left_brow`、`right_brow` 部件，这些名字不会匹配原有眼部和嘴部规则。现在保留自定义眉毛分支，按所属头部局部坐标绑定到物理头部，沿用原 UV；眉毛随头部运动，不增加碰撞体和质量，会话结束后恢复活体模型。
+
+位于眼部子树内的眉毛也单独分类，避免重复提取，并支持只关闭眉毛的最终画面对照。验证覆盖八种成年生物和幼年村民，眼部与嘴部继续分别检查。范围及结果见 [Ragdoll 验证](../tests/ragdoll/README.md)。
+
 ## 1.1.5：Fresh Animations 独立嘴部
 
 羊和村民的嘴部是独立平面，位于自定义头部或脸部子节点中。兼容层现在保留 `mouth`、`jaw`、`lip`、`tongue` 分支，与眼白、瞳孔一起按头部局部坐标绑定，沿用原 UV，并排除在碰撞体和质量计算之外。村民的完整脸部方块位于名为 `nose` 的部件中，按这个脸部坐标定位，不把小鼻子作为整个头部。
@@ -338,7 +378,7 @@ python tools/sync_xaero_dependency.py 'E:/App/PCL/.minecraft/versions/Aeronautic
 .\gradlew.bat build
 ```
 
-将 `build/libs/zinzincfix-1.1.5.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters、Tree Physics 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标、树叶面剔除以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
+将 `build/libs/zinzincfix-1.1.7.jar` 放入整合包的 `mods` 文件夹，替换旧版 ZinZincFix，然后重启游戏。目录中只保留一个 ZinZincFix 版本。此版本包含上述兼容修复与性能补丁；使用 Northstar / Spelunkery、Simulated Coasters、Tree Physics 或仪表取物兼容修复的专用服务端也应安装此补丁，客户端配置保护、制图台图标、树叶面剔除以及 AliveCombat 与 Subtle Effects 的优化仅在客户端应用。
 
 ## 游戏内复测
 

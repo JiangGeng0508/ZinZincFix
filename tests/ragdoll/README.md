@@ -85,3 +85,23 @@ $packs = '-PragdollPacks=E:/App/PCL/.minecraft/versions/Aeronautics/resourcepack
 嘴部专项 16 项、眼部 78 项检查通过；嘴部在成年场景新增 702 个可见像素，幼年场景新增 1,806 个可见像素。六种近景位于测试目录的 `*-mouth.png`，对照文件为 `*-mouth-without-mouth.png`。嘴部正常使用生物主贴图；猪的原有立体鼻嘴保留。新添加的嘴部网格与眼部一样，不改变物理骨架、碰撞尺寸和质量。
 
 1.1.4 对照通过 12 项缺失嘴部检查，六种嘴部可见像素均为 0，眼部 78 项检查继续通过。1.1.5 的 Fresh 完整回归 4,480 项、无资源包回归 4,619 项通过，含实际死亡、资源重载及玩家尸体渲染。原版马的 `upper_mouth` 等部件不作为新增的 CEM 嘴部，避免重复迁移；测试只计入 `EMF_` 自定义部件。日志为 `build/ragdoll-mouth-baseline.log`、`build/ragdoll-face-{mouth,fresh,vanilla,absent}.log`。
+
+## 1.1.6：独立眉毛
+
+`-PragdollBrowProbe` 使用 Fresh 的八种成年模型（村民、掠夺者、卫道士、唤魔者、女巫、劫掠兽、幻术师、僵尸村民），检查原眉毛网格加载、原 UV、朝外法线和会话结束后的活体恢复。随后用真实 Ragdoll 头部渲染器比较保留 / 仅隐藏眉毛的最终像素，另检查幼年村民。眉毛关闭对照保留眼睛和嘴部；可同时添加 `-PragdollMouthProbe`，同一轮继续执行眼部检查。
+
+```powershell
+.\gradlew.bat --offline --no-configuration-cache -x createMinecraftArtifacts -x downloadAssets `
+  -I tests/ragdoll/smoke.gradle $mods $packs -PragdollBrowProbe -PragdollMouthProbe runClient
+
+# 旧 1.1.5 对照：九种场景均无新增的独立眉毛像素，眼部仍可见
+.\gradlew.bat --offline --no-configuration-cache -x createMinecraftArtifacts -x downloadAssets `
+  -I tests/ragdoll/smoke.gradle $mods $packs -PragdollBrowProbe -PragdollBrowMissingExpected `
+  '-PragdollPatchJar=build/libs/zinzincfix-1.1.5.jar' runClient
+```
+
+眉毛专项 41 项、嘴部 16 项、眼部 78 项通过。九种眉毛近景及仅隐藏眉毛的对照均已查看，位于 `build/ragdoll-smoke/eyes/<timestamp>/*-brows*.png`。成年村民 / 女巫新增 1,040 个可见眉毛像素，掠夺者 / 卫道士 / 唤魔者 1,716，劫掠兽 5,778，幻术师 1,452，僵尸村民 1,120，幼年村民 2,688。1.1.5 对照的这九种场景眉毛像素均为 0，25 项缺失对照及 78 项眼部检查通过。
+
+旧版已经保留某些位于 `eyes` 子树内的眉毛；本版将其独立分类，不代表所有生物的眉毛此前均丢失。仍沿用中性模型姿态和原版碰撞骨架，不重放活体眉毛动画。专项日志为 `build/ragdoll-brow-{patched,baseline}.log`。
+
+1.1.6 的 Fresh 完整回归通过 4,387 项检查（3,533 次生物部件渲染、36 次玩家尸体渲染），无动画资源包回归通过 4,561 项（4,351 次生物部件渲染、36 次玩家尸体渲染），含五种生物真实死亡、物理组装和资源重载后的重放；Fresh 的三张完整回归截图已查看。目标模组全部缺失时正常到达主菜单，兼容会话未启用。完整回归日志为 `build/ragdoll-brows-{fresh,vanilla,absent}.log`。完整整合包尚未复测。

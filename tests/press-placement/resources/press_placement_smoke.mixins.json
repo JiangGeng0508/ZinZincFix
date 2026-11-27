@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.zinzinc.presssmoke.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["HydraulicDrawMixin"],
+  "injectors": {"defaultRequire": 1}
+}

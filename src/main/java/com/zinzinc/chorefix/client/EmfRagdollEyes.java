@@ -16,7 +16,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
-/** Binds neutral eye and mouth geometry in the custom head's frame without adding physics bodies. */
+/** Binds neutral facial geometry in the custom head's frame without adding physics bodies. */
 public final class EmfRagdollEyes {
     private static final Field POLYGONS = cubeField();
     private static final java.util.regex.Pattern LIP_NAME = java.util.regex.Pattern.compile(
@@ -80,9 +80,11 @@ public final class EmfRagdollEyes {
         String id = name.toLowerCase(Locale.ROOT);
         boolean customMouth = CUSTOM_PART.get(part.getClass()) && (id.contains("mouth") || id.contains("jaw")
                 || LIP_NAME.matcher(id).find() || id.contains("tongue"));
+        boolean customBrow = CUSTOM_PART.get(part.getClass()) && id.contains("brow");
         // A preserved vanilla upper_mouth (for example a horse's muzzle)
         // is already rendered by the skeleton and must not be copied again.
-        Feature feature = id.contains("eye") || id.contains("pupil") ? Feature.EYE : customMouth ? Feature.MOUTH : branch;
+        Feature feature = customBrow ? Feature.BROW : id.contains("eye") || id.contains("pupil") ? Feature.EYE
+                : customMouth ? Feature.MOUTH : branch;
         Bounds bounds = largestCube(part);
         // Fresh's villager face is a full head box in a part called "nose".
         // Its small nose2 child must not replace that frame.
@@ -129,7 +131,7 @@ public final class EmfRagdollEyes {
         }
     }
     private record HeadFrame(Matrix4f pose, Bounds bounds) {}
-    private enum Feature { EYE, MOUTH }
+    private enum Feature { EYE, MOUTH, BROW }
     private record Eye(ModelPart.Cube cube, Matrix4f pose, HeadFrame head, Feature feature) {}
 
     static record Capture(ModelPart head, List<Eye> eyes) {
@@ -152,7 +154,11 @@ public final class EmfRagdollEyes {
                 // entire parent chain before fitting its face onto this head.
                 Matrix4f transform = eye.head == null || target == null ? new Matrix4f(inverse).mul(eye.pose)
                         : target.from(eye.head.bounds).mul(new Matrix4f(eye.head.pose).invert()).mul(eye.pose);
-                cubes.add(eye.feature == Feature.MOUTH ? new MouthCube(eye.cube, transform) : new EyeCube(eye.cube, transform));
+                cubes.add(switch (eye.feature) {
+                    case EYE -> new EyeCube(eye.cube, transform);
+                    case MOUTH -> new MouthCube(eye.cube, transform);
+                    case BROW -> new BrowCube(eye.cube, transform);
+                });
             }
             EmfRagdollCompat.setCubes(anchor, cubes);
         }
@@ -179,6 +185,15 @@ public final class EmfRagdollEyes {
 
     private static final class MouthCube extends EyeCube {
         MouthCube(ModelPart.Cube source, Matrix4f transform) { super(source, transform); }
+
+        @Override
+        public void compile(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, int color) {
+            super.compile(pose, consumer, light, overlay, color);
+        }
+    }
+
+    private static final class BrowCube extends EyeCube {
+        BrowCube(ModelPart.Cube source, Matrix4f transform) { super(source, transform); }
 
         @Override
         public void compile(PoseStack.Pose pose, VertexConsumer consumer, int light, int overlay, int color) {

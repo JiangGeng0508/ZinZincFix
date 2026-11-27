@@ -26,9 +26,10 @@ public final class MouthChecks {
             try (var scope = EmfVanillaModelCompat.enter(model)) {
                 var head = RenderedModelExtractor.extract(model).parts().stream().filter(part -> part.name().equals("head")).findFirst().orElseThrow();
                 // Both native heads have six faces and Fresh has four eye faces.
-                check(head.quads().size() == (missing ? 10 : 11), "only the intended mouth and eye meshes are attached");
+                int brows = model instanceof VillagerModel<?> ? 1 : 0;
+                check(head.quads().size() == (missing ? 10 : 11 + brows), "only the intended facial meshes are attached");
                 if (!missing) {
-                    var mouth = head.quads().getLast();
+                    var mouth = head.quads().get(10);
                     check(mouth.normalZ() < -.99, "mouth faces out from the physical head");
                     check(mouth.vertices().stream().map(v -> v.u() + ":" + v.v()).sorted().toList()
                             .equals(source.getFirst().vertices().stream().map(v -> v.u() + ":" + v.v()).sorted().toList()), "mouth UVs preserved");

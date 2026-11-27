@@ -29,7 +29,8 @@ allprojects {
         def mode = absent ? 'absent' : baseline ? 'baseline' : vanilla ? 'vanilla' : 'fresh'
         def eyeProbe = providers.gradleProperty('ragdollEyeProbe').isPresent()
         def mouthProbe = providers.gradleProperty('ragdollMouthProbe').isPresent()
-        def directory = file("build/ragdoll-smoke/${eyeProbe || mouthProbe ? 'eyes/' + System.currentTimeMillis() : mode}")
+        def browProbe = providers.gradleProperty('ragdollBrowProbe').isPresent()
+        def directory = file("build/ragdoll-smoke/${eyeProbe || mouthProbe || browProbe ? 'eyes/' + System.currentTimeMillis() : mode}")
         def prepare = tasks.register('prepareRagdollSmoke') {
             doLast {
                 directory.mkdirs()
@@ -54,9 +55,11 @@ allprojects {
             systemProperty 'ragdollSmoke.vanilla', vanilla.toString()
             systemProperty 'ragdollSmoke.absent', absent.toString()
             systemProperty 'ragdollSmoke.eyesBaseline', eyesBaseline.toString()
-            systemProperty 'ragdollSmoke.eyeProbe', (eyeProbe || mouthProbe).toString()
+            systemProperty 'ragdollSmoke.eyeProbe', (eyeProbe || mouthProbe || browProbe).toString()
             systemProperty 'ragdollSmoke.mouthProbe', mouthProbe.toString()
             systemProperty 'ragdollSmoke.mouthMissingExpected', providers.gradleProperty('ragdollMouthMissingExpected').isPresent().toString()
+            systemProperty 'ragdollSmoke.browProbe', browProbe.toString()
+            systemProperty 'ragdollSmoke.browMissingExpected', providers.gradleProperty('ragdollBrowMissingExpected').isPresent().toString()
             systemProperty 'ragdollSmoke.eyeMissingExpected', providers.gradleProperty('ragdollEyeMissingExpected').isPresent().toString()
             jvmArguments.add('-Xmx3G')
             jvmArguments.add('-XX:ActiveProcessorCount=4')

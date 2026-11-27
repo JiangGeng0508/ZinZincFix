@@ -30,16 +30,19 @@ import traben.entity_texture_features.utils.ETFEntity;
 public final class NativeEyeRender {
     public static boolean hideEyes;
     public static boolean hideMouth;
+    public static boolean hideBrows;
 
     public static int compare(EntityType<?> type, boolean baby, boolean sheared) throws Exception {
-        return compare(type, baby, sheared, false);
+        return compare(type, baby, sheared, 0);
     }
 
     public static int compareMouth(EntityType<?> type, boolean baby, boolean sheared) throws Exception {
-        return compare(type, baby, sheared, true);
+        return compare(type, baby, sheared, 1);
     }
 
-    private static int compare(EntityType<?> type, boolean baby, boolean sheared, boolean mouth) throws Exception {
+    public static int compareBrows(EntityType<?> type, boolean baby) throws Exception { return compare(type, baby, false, 2); }
+
+    private static int compare(EntityType<?> type, boolean baby, boolean sheared, int feature) throws Exception {
         var mc = Minecraft.getInstance();
         var living = (LivingEntity) type.create(mc.level);
         if (living instanceof net.minecraft.world.entity.AgeableMob ageable) ageable.setAge(baby ? -24000 : 0);
@@ -58,19 +61,20 @@ public final class NativeEyeRender {
         var id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
         block.configure(renderer.getTextureLocation(living), quads, id, living.getUUID(), -1, "head", java.util.List.of("head"),
                 living.saveWithoutId(new CompoundTag()), baby, baby ? 1.6f : 1, 0, 0, 0, 1, MobPartRole.HEAD, .5f, .5f, .5f);
-        String label = id.getPath() + (baby ? "-baby" : "-adult") + (sheared ? "-sheared" : "") + (mouth ? "-mouth" : "");
-        try (var shown = render(block, false, mouth); var hidden = render(block, true, mouth)) {
+        String suffix = feature == 2 ? "-brows" : feature == 1 ? "-mouth" : "";
+        String label = id.getPath() + (baby ? "-baby" : "-adult") + (sheared ? "-sheared" : "") + suffix;
+        try (var shown = render(block, false, feature); var hidden = render(block, true, feature)) {
             shown.writeToFile(mc.gameDirectory.toPath().resolve(label + ".png").toFile());
-            hidden.writeToFile(mc.gameDirectory.toPath().resolve(label + "-without-" + (mouth ? "mouth" : "eyes") + ".png").toFile());
+            hidden.writeToFile(mc.gameDirectory.toPath().resolve(label + "-without-" + (feature == 2 ? "brows" : feature == 1 ? "mouth" : "eyes") + ".png").toFile());
             int changed = 0;
             for (int y = 0; y < shown.getHeight(); y++) for (int x = 0; x < shown.getWidth(); x++)
                 if (shown.getPixelRGBA(x, y) != hidden.getPixelRGBA(x, y)) changed++;
-            System.out.println((mouth ? "MOUTH PIXELS: " : "EYE PIXELS: ") + label + " visible=" + changed);
+            System.out.println((feature == 2 ? "BROW PIXELS: " : feature == 1 ? "MOUTH PIXELS: " : "EYE PIXELS: ") + label + " visible=" + changed);
             return changed;
         }
     }
 
-    private static NativeImage render(MobRagdollPartBlockEntity block, boolean hidden, boolean mouth) throws Exception {
+    private static NativeImage render(MobRagdollPartBlockEntity block, boolean hidden, int feature) throws Exception {
         var mc = Minecraft.getInstance();
         var target = new TextureTarget(256, 256, true, Minecraft.ON_OSX);
         var previousProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
@@ -83,8 +87,9 @@ public final class NativeEyeRender {
             RenderSystem.setShaderFogStart(100); RenderSystem.setShaderFogEnd(200); Lighting.setupForFlatItems();
             var buffers = MultiBufferSource.immediate(memory);
             var pose = new PoseStack(); pose.translate(-.5, -.5, -.5);
-            hideEyes = hidden && !mouth;
-            hideMouth = hidden && mouth;
+            hideEyes = hidden && feature == 0;
+            hideMouth = hidden && feature == 1;
+            hideBrows = hidden && feature == 2;
             ETFState.mount(ETFEntityRenderState.forEntity((ETFEntity) (Object) block));
             try {
                 var renderer = mc.getBlockEntityRenderDispatcher().getRenderer(block);
@@ -93,7 +98,7 @@ public final class NativeEyeRender {
                 replay.setAccessible(true);
                 if (!(boolean) replay.invoke(renderer, block, 0f, pose, buffers, 0xF000F0)) throw new AssertionError("Native replay renderer did not draw head");
                 buffers.endBatch();
-            } finally { ETFState.unMount(); hideEyes = false; hideMouth = false; }
+            } finally { ETFState.unMount(); hideEyes = false; hideMouth = false; hideBrows = false; }
             return Screenshot.takeScreenshot(target);
         } finally {
             RenderSystem.setProjectionMatrix(previousProjection, previousSorting);

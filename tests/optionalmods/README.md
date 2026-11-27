@@ -11,6 +11,8 @@ Coremod 的 Nashorn 沙箱不允许直接引用 `LoadingModList`。Plugin 在配
 | AliveCombat、Subtle Effects | `alivecombat` / `subtle_effects` 存在 |
 | Ji AFK Cinematic 空输入保护 | `ji_afk_cinematic` 存在 |
 | EnhancedVisuals 风弹归属 | `enhancedvisuals` 和 `reforgedplaymod` 同时存在 |
+| Last World Panorama 截图目标 | 客户端，`lastworldpanorama` 存在；不强制依赖 Iris |
+| 清聊天指令 | 客户端，无可选模组要求 |
 | Garnished 树叶相邻面剔除 | 客户端，`creategarnished` 存在 |
 | FTB Essentials 共享工具包 | `ftbessentials` 存在，单人 / 专用服务端 |
 | Simulated Coasters | `simulatedcoasters` 存在 |

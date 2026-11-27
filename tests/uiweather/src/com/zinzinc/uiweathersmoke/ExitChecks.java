@@ -20,11 +20,14 @@ public final class ExitChecks {
     private static int frames, callbacks;
     private static Path screenshot;
     private static int oldWidth, oldHeight;
+    private static com.mojang.blaze3d.pipeline.RenderTarget oldTarget;
 
-    public static void begin() {
+    public static void begin() throws Exception {
         var mc = Minecraft.getInstance();
+        if (Boolean.getBoolean("panoramaSmoke.failureProbe")) PanoramaFailures.run();
         check(TimerQuery.getInstance().isPresent(), "real GPU timer queries are supported");
         oldWidth = mc.getWindow().getWidth(); oldHeight = mc.getWindow().getHeight();
+        oldTarget = mc.getMainRenderTarget();
         SeamlessLoadingScreenConfig.get().resolution = SeamlessLoadingScreenConfig.ScreenshotResolution.Normal;
         SeamlessLoadingScreenConfig.get().updateWorldIcon = true;
         ScreenshotLoader.displayMode = DisplayMode.ENABLED;
@@ -55,6 +58,8 @@ public final class ExitChecks {
         check(callbacks == 1, "disconnect callback executes exactly once");
         check(!OnLeaveHelper.attemptScreenShot, "Seamless capture state is cleared");
         check(mc.getWindow().getWidth() == oldWidth && mc.getWindow().getHeight() == oldHeight, "capture restores framebuffer dimensions");
+        check(mc.getMainRenderTarget() == oldTarget, "capture restores original main target");
+        check(org.lwjgl.opengl.GL30.glIsFramebuffer(oldTarget.frameBufferId), "original framebuffer remains valid after capture");
         check(Files.isRegularFile(screenshot), "Seamless saved the world screenshot");
         try (var stream = Files.newInputStream(screenshot); var image = NativeImage.read(stream)) {
             check(image.getWidth() > 0 && image.getHeight() > 0, "Seamless screenshot is readable");
@@ -63,6 +68,12 @@ public final class ExitChecks {
             Path face = mc.gameDirectory.toPath().resolve("config/last-world-panorama/screenshots/panorama_" + i + ".png");
             try (var stream = Files.newInputStream(face); var image = NativeImage.read(stream)) {
                 check(image.getWidth() == 1024 && image.getHeight() == 1024, "Panorama face " + i + " saved intact");
+                var colors = new java.util.HashSet<Integer>();
+                for (int y = 0; y < image.getHeight(); y += 8) for (int x = 0; x < image.getWidth(); x += 8)
+                    colors.add(image.getPixelRGBA(x, y));
+                System.out.println("PANORAMA CONTENT: face=" + i + " colors=" + colors.size());
+                if (i < 4) check(Boolean.getBoolean("panoramaSmoke.missingExpected") ? colors.size() == 1 : colors.size() > 10,
+                        Boolean.getBoolean("panoramaSmoke.missingExpected") ? "old Iris capture reproduces a solid fog color" : "horizontal capture contains world geometry");
             }
         }
         Entrypoint.pass();

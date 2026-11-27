@@ -82,6 +82,7 @@ public final class ClientChecks {
         Minecraft mc = Minecraft.getInstance();
         if (phase == 0 && ++frames > 20) {
             if (Boolean.getBoolean("ragdollSmoke.eyeProbe")) {
+                if (Boolean.getBoolean("ragdollSmoke.browProbe")) BrowChecks.run();
                 if (Boolean.getBoolean("ragdollSmoke.mouthProbe")) MouthChecks.run();
                 EyeChecks.run(); RagdollSmoke.finish(0); return;
             }
@@ -226,6 +227,7 @@ public final class ClientChecks {
             var originalEyes = RenderedModelExtractor.extract(model).parts().stream()
                     .filter(part -> part.name().startsWith("EMF_"))
                     .filter(part -> part.name().contains("eye") || part.name().contains("pupil") || part.name().contains("mouth")
+                            || part.name().contains("brow")
                             || part.name().contains("jaw") || part.name().endsWith("_lip") || part.name().endsWith("_lips") || part.name().contains("tongue"))
                     .flatMap(part -> part.quads().stream()).toList();
             int eyeQuads = originalEyes.size();

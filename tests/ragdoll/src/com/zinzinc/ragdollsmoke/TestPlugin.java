@@ -13,6 +13,7 @@ public final class TestPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String target, String name) {
         if (name.endsWith("EyeCubeMixin")) return Boolean.getBoolean("ragdollSmoke.eyeProbe");
         if (name.endsWith("MouthCubeMixin")) return Boolean.getBoolean("ragdollSmoke.mouthProbe");
+        if (name.endsWith("BrowCubeMixin")) return Boolean.getBoolean("ragdollSmoke.browProbe");
         return name.endsWith("MinecraftFrameMixin") || !Boolean.getBoolean("ragdollSmoke.absent");
     }
     public void acceptTargets(Set<String> mine, Set<String> other) {}

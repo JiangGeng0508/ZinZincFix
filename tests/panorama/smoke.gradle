@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Use after -I tests/uiweather/smoke.gradle with -PcompatMode=exit.
+allprojects {
+    afterEvaluate {
+        def iris = providers.gradleProperty('panoramaIris').isPresent()
+        def sodiumOnly = providers.gradleProperty('panoramaSodium').isPresent()
+        def shader = providers.gradleProperty('panoramaShader').getOrElse('')
+        if (iris || sodiumOnly) {
+            def mods = file(providers.gradleProperty('compatMods').get())
+            def sodium = fileTree(mods) { include 'sodium-neoforge-*.jar' }.singleFile
+            def nestedPaths = []
+            new java.util.zip.ZipFile(sodium).withCloseable { z ->
+                z.entries().each { e ->
+                    if (e.name.startsWith('META-INF/jarjar/') && e.name.endsWith('.jar'))
+                        nestedPaths.add(layout.buildDirectory.file('panorama-smoke/sodium/' + e.name).get().asFile)
+                }
+            }
+            def prepare = tasks.register('preparePanoramaSodium', Copy) {
+                from(zipTree(sodium)) { include 'META-INF/jarjar/*.jar' }
+                into(layout.buildDirectory.dir('panorama-smoke/sodium'))
+            }
+            // DevLaunch needs Sodium's original nested mod and bootstrap classes.
+            def bootstrap = tasks.register('panoramaSodiumBootstrap', Jar) {
+                archiveFileName = 'sodium-bootstrap.jar'
+                destinationDirectory = layout.buildDirectory.dir('panorama-smoke/bootstrap')
+                manifest { attributes('FMLModType': 'LIBRARY') }
+                from(zipTree(sodium)) { include 'net/caffeinemc/**' }
+                from(zipTree(sodium)) { include 'LICENSE.md'; into 'META-INF/upstream-sodium' }
+            }
+            dependencies.add('localRuntime', files(nestedPaths).builtBy(prepare))
+            dependencies.add('localRuntime', files(bootstrap))
+            if (iris) dependencies.add('localRuntime', files(fileTree(mods) { include 'iris-neoforge-*.jar' }.singleFile))
+        }
+        neoForge.runs.named('client') {
+            systemProperty 'panoramaSmoke.missingExpected', providers.gradleProperty('panoramaMissingExpected').isPresent().toString()
+            systemProperty 'panoramaSmoke.failureProbe', (!providers.gradleProperty('compatBaseline').isPresent()).toString()
+            jvmArguments.add('-XX:ActiveProcessorCount=4')
+        }
+        tasks.named('prepareUiWeatherSmoke') {
+            doLast {
+                def directory = neoForge.runs.getByName('client').gameDirectory.get().asFile
+                def config = new File(directory, 'config'); config.mkdirs()
+                if (shader) copy { from(file(shader)); into(new File(directory, 'shaderpacks')) }
+                new File(config, 'iris.properties').setText('enableShaders=' + (!shader.isEmpty()) + '\nshaderPack=' + (shader ? file(shader).name : '') + '\n', 'UTF-8')
+            }
+        }
+    }
+}

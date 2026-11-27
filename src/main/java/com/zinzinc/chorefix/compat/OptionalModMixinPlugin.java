@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.regex.Pattern;
 
 import net.neoforged.fml.loading.LoadingModList;
 import org.objectweb.asm.ClassReader;
@@ -19,6 +20,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
     private static final String MIXIN_ROOT = "com.zinzinc.chorefix.mixin.";
     private static final Map<String, String> MODS = Map.ofEntries(
             Map.entry("client.wakes", "wakes"),
+            Map.entry("client.worldplaytime", "worldplaytime"),
             Map.entry("client.tacz", "tacz"),
             Map.entry("client.appleskin", "appleskin"),
             Map.entry("client.coroutil", "coroutil"),
@@ -34,6 +36,9 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("ftbessentials", "ftbessentials"),
             Map.entry("client.sodiumdynamiclights", "sodiumdynamiclights"),
             Map.entry("client.ragdoll", "sable_player_ragdoll"),
+            Map.entry("client.panorama", "lastworldpanorama"),
+            Map.entry("client.iris", "iris"),
+            Map.entry("ccmodern", "cc_modern"),
             Map.entry("simulatedcoasters", "simulatedcoasters"));
 
     private static boolean loaded(String modId) {
@@ -95,6 +100,55 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         } catch (IOException failure) {
             org.slf4j.LoggerFactory.getLogger(OptionalModMixinPlugin.class)
                     .warn("Could not inspect EMF's ragdoll state API; skipping compatibility scope", failure);
+            return false;
+        }
+    }
+
+    private static boolean usesSodiumQuadRename() {
+        if (!loaded("sodium")) return false;
+        // Sodium 0.8.14 prefixes ModelQuadView's interface methods with
+        // "sodium$". Inspect the discovered file first so the bridge follows
+        // the actual API even when Sodium is nested in another mod's jar.
+        var info = LoadingModList.get().getModFileById("sodium");
+        var path = info.getFile().findResource("net/caffeinemc/mods/sodium/client/model/quad/ModelQuadView.class");
+        if (Files.isRegularFile(path)) {
+            try (var input = Files.newInputStream(path)) {
+                var node = new ClassNode();
+                new ClassReader(input).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                return node.methods.stream().anyMatch(method -> method.name.equals("sodium$getTexV")
+                        && method.desc.equals("(I)F"));
+            } catch (IOException failure) {
+                org.slf4j.LoggerFactory.getLogger(OptionalModMixinPlugin.class)
+                        .warn("ZinZincFix could not inspect Sodium's quad API; using its version as a fallback", failure);
+            }
+        }
+        String version = info.versionString();
+        var matcher = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)").matcher(version);
+        if (!matcher.find()) {
+            org.slf4j.LoggerFactory.getLogger(OptionalModMixinPlugin.class)
+                    .warn("ZinZincFix could not determine Sodium's quad API version '{}'; skipping the Veil bridge", version);
+            return false;
+        }
+        int major = Integer.parseInt(matcher.group(1));
+        int minor = Integer.parseInt(matcher.group(2));
+        int patch = Integer.parseInt(matcher.group(3));
+        return major > 0 || minor > 8 || (minor == 8 && patch >= 14);
+    }
+
+    private static boolean usesRenamedVertexWriter() {
+        if (!loaded("createbetterfps") || !loaded("sodium")) return false;
+        var file = LoadingModList.get().getModFileById("sodium").getFile();
+        var path = file.findResource("net/caffeinemc/mods/sodium/api/vertex/buffer/VertexBufferWriter.class");
+        if (!Files.isRegularFile(path)) return false;
+        try (var input = Files.newInputStream(path)) {
+            var node = new ClassNode();
+            new ClassReader(input).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            String desc = "(Lorg/lwjgl/system/MemoryStack;JILcom/mojang/blaze3d/vertex/VertexFormat;)V";
+            return node.methods.stream().noneMatch(m -> m.name.equals("push") && m.desc.equals(desc))
+                    && node.methods.stream().anyMatch(m -> m.name.equals("sodium$push") && m.desc.equals(desc));
+        } catch (IOException failure) {
+            org.slf4j.LoggerFactory.getLogger(OptionalModMixinPlugin.class)
+                    .warn("Could not inspect Sodium's vertex writer API", failure);
             return false;
         }
     }
@@ -163,7 +217,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         // Transformers check these flags at execution time and default to inactive.
         for (String id : List.of("northstar", "spelunkery", "ponderer", "simulated",
                 "create", "deployer", "fluidlogistics", "moonlight", "powerfuljs", "kubejs_create", "xaeroplus", "xaeroworldmap",
-                "timescalelib", "entity_model_features", "touch_n_motion", "oreganized_plumbum")) {
+                "timescalelib", "entity_model_features", "touch_n_motion", "oreganized_plumbum",
+                "veil", "sodium")) {
             String flag = "zinzincfix.mod." + id;
             publishFlag(flag, loaded(id));
         }
@@ -173,12 +228,18 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         publishFlag("zinzincfix.compat.abstractStove", usesAbstractStove());
         publishFlag("zinzincfix.compat.legacyCoasterScan", usesLegacyCoasterScan());
         publishFlag("zinzincfix.compat.modernEmfRagdoll", usesModernEmfRagdollState());
+        publishFlag("zinzincfix.compat.sodiumQuadRename", usesSodiumQuadRename());
+        publishFlag("zinzincfix.compat.createBetterFpsWriter", usesRenamedVertexWriter());
     }
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (!mixinClassName.startsWith(MIXIN_ROOT)) return false;
         String relative = mixinClassName.substring(MIXIN_ROOT.length());
+        if (relative.startsWith("createfood.")) {
+            return loaded("createfood")
+                    && LoadingModList.get().getModFileById("createfood").versionString().equals("3.1.0");
+        }
         if (relative.startsWith("client.oreganized.")) {
             if (!loaded("oreganized")) return false;
             return switch (relative) {

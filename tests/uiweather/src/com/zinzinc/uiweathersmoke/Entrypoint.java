@@ -44,6 +44,7 @@ public final class Entrypoint {
             } else if (stage == 1 && mc.level != null && mc.player != null && ++frames >= 80) {
                 mc.setScreen(null);
                 stage = 2;
+                if (!BASELINE) ChatChecks.run();
                 if (MODE.equals("ui")) UiChecks.begin();
                 else if (MODE.equals("exit")) ExitChecks.begin();
                 else if (MODE.equals("rain")) RainChecks.run();

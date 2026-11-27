@@ -2,6 +2,8 @@
 
 JDK 21 / Minecraft 1.21.1 / NeoForge 21.1.265 的隔离客户端，测试发布 JAR。使用整合包中的 Replay 0.3、Spatial GUI 1.12.0-hotfix、Sable 2.0.6、Sable Cool Rain 1.0.1、CoolRain 1.0.2、EnhancedVisuals 1.8.34、Seamless Loading Screen 2.2.1、Last World Panorama 1.0.0 及必要前置。
 
+1.1.7 额外检查收到的聊天记录、显示行和发送历史，通过真实客户端命令分发器执行两种清聊天指令；新增 Panorama 像素内容、主目标恢复及可控绘制失败检查。Iris / Sodium / 光影的运行方式和范围见 [全景截图验证](../panorama/README.md)。使用 `-PcompatPatchJar=<保留的发布 JAR>` 可指定对照版；`-PcompatBaseline` 跳过新指令检查。
+
 ```powershell
 .\gradlew.bat --offline --no-configuration-cache -x createMinecraftArtifacts -x downloadAssets `
   -I tests/uiweather/smoke.gradle '-PcompatMods=E:\App\PCL\.minecraft\versions\Aeronautics\mods' `

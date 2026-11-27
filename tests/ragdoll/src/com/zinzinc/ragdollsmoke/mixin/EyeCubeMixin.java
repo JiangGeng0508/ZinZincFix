@@ -9,6 +9,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EyeCubeMixin {
     @Inject(method = "compile", at = @At("HEAD"), cancellable = true)
     private void eyes$hideForControl(CallbackInfo ci) {
-        if (NativeEyeRender.hideEyes && !getClass().getSimpleName().equals("MouthCube")) ci.cancel();
+        if (NativeEyeRender.hideEyes && getClass().getSimpleName().equals("EyeCube")) ci.cancel();
     }
 }
