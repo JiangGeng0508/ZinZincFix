@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.compat;
 
+import com.zinzinc.chorefix.config.ActivePatches;
+import com.zinzinc.chorefix.config.Patch;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,28 +20,50 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
     private static final String MIXIN_ROOT = "com.zinzinc.chorefix.mixin.";
-    private static final Map<String, String> MODS = Map.ofEntries(
-            Map.entry("client.wakes", "wakes"),
-            Map.entry("client.worldplaytime", "worldplaytime"),
-            Map.entry("client.tacz", "tacz"),
-            Map.entry("client.appleskin", "appleskin"),
-            Map.entry("client.coroutil", "coroutil"),
-            Map.entry("client.curios", "curios"),
-            Map.entry("client.forgeendertech", "forgeendertech"),
-            Map.entry("client.createcardboardthings", "createcardboardthings"),
-            Map.entry("client.particular", "particular"),
-            Map.entry("client.alivecombat", "alivecombat"),
-            Map.entry("client.subtleeffects", "subtle_effects"),
-            Map.entry("client.replaymod", "reforgedplaymod"),
-            Map.entry("client.afkcinematic", "ji_afk_cinematic"),
-            Map.entry("client.garnished", "creategarnished"),
-            Map.entry("ftbessentials", "ftbessentials"),
-            Map.entry("client.sodiumdynamiclights", "sodiumdynamiclights"),
-            Map.entry("client.ragdoll", "sable_player_ragdoll"),
-            Map.entry("client.panorama", "lastworldpanorama"),
-            Map.entry("client.iris", "iris"),
-            Map.entry("ccmodern", "cc_modern"),
-            Map.entry("simulatedcoasters", "simulatedcoasters"));
+    private record Rule(Patch patch, String... mods) {
+        boolean applies() {
+            if (!ActivePatches.enabled(patch)) return false;
+            for (String mod : mods) if (!loaded(mod)) return false;
+            return true;
+        }
+    }
+
+    private static final Map<String, Rule> RULES = Map.ofEntries(
+            Map.entry("client.wakes", new Rule(Patch.WAKES, "wakes")),
+            Map.entry("client.worldplaytime", new Rule(Patch.WORLD_PLAY_TIME, "worldplaytime")),
+            Map.entry("client.tacz", new Rule(Patch.TACZ, "tacz")),
+            Map.entry("client.appleskin", new Rule(Patch.APPLESKIN, "appleskin")),
+            Map.entry("client.coroutil", new Rule(Patch.COROUTIL, "coroutil")),
+            Map.entry("client.curios", new Rule(Patch.CURIOS, "curios")),
+            Map.entry("client.forgeendertech", new Rule(Patch.FORGEENDERTECH, "forgeendertech")),
+            Map.entry("client.createcardboardthings", new Rule(Patch.CARDBOARD, "createcardboardthings")),
+            Map.entry("client.particular", new Rule(Patch.PARTICULAR, "particular")),
+            Map.entry("client.alivecombat", new Rule(Patch.ALIVE_COMBAT, "alivecombat")),
+            Map.entry("client.subtleeffects.FireflyManagerMixin", new Rule(Patch.FIREFLIES, "subtle_effects")),
+            Map.entry("client.subtleeffects.BiomeEffectsManagerMixin", new Rule(Patch.BIOME_EFFECTS, "subtle_effects")),
+            Map.entry("client.replaymod", new Rule(Patch.REPLAY_RECOVERY, "reforgedplaymod")),
+            Map.entry("client.replaymod.GuiRecordingControlsMixin", new Rule(Patch.REPLAY_PAUSE_BUTTONS, "reforgedplaymod")),
+            Map.entry("client.replaymod.ScreenWidgetAccessor", new Rule(Patch.REPLAY_PAUSE_BUTTONS, "reforgedplaymod")),
+            Map.entry("client.afkcinematic", new Rule(Patch.AFK_REPLAY, "ji_afk_cinematic")),
+            Map.entry("client.garnished", new Rule(Patch.GARNISHED_FACES, "creategarnished")),
+            Map.entry("ftbessentials", new Rule(Patch.SHARED_KITS, "ftbessentials")),
+            Map.entry("client.sodiumdynamiclights", new Rule(Patch.SODIUM_DYNAMIC_LIGHTS, "sodiumdynamiclights")),
+            Map.entry("client.ragdoll", new Rule(Patch.RAGDOLL_EMF, "sable_player_ragdoll")),
+            Map.entry("client.ragdoll.MobRagdollPlaceholderMixin", new Rule(Patch.RAGDOLL_PLACEHOLDER, "sable_player_ragdoll")),
+            Map.entry("client.panorama", new Rule(Patch.PANORAMA_TARGET, "lastworldpanorama")),
+            Map.entry("client.iris", new Rule(Patch.IRIS_RAGDOLL, "iris")),
+            Map.entry("ccmodern", new Rule(Patch.CC_MODERN_PICKAXE, "cc_modern")),
+            Map.entry("simulatedcoasters", new Rule(Patch.COASTER_SCAN, "simulatedcoasters")),
+            Map.entry("createfood", new Rule(Patch.CREATE_FOOD_PLACEMENT, "createfood")),
+            Map.entry("client.oreganized", new Rule(Patch.LEAD_TOUCH_MOTION, "oreganized", "touch_n_motion")),
+            Map.entry("client.oreganized.FancyWorldAnimationsMixin", new Rule(Patch.LEAD_BLOCK_ANIMATION, "oreganized", "fwa")),
+            Map.entry("client.oreganized.OreganizedPushingRendererMixin", new Rule(Patch.LEAD_PUSH_HANDS, "oreganized", "oreganized_plumbum")),
+            Map.entry("client.enhancedvisuals.RainHandlerMixin", new Rule(Patch.RAIN_SHELTER, "enhancedvisuals", "sable")),
+            Map.entry("client.enhancedvisuals.ExplosionHandlerMixin", new Rule(Patch.REPLAY_WIND, "enhancedvisuals", "reforgedplaymod")),
+            Map.entry("client.seamless", new Rule(Patch.SEAMLESS_EXIT, "seamless_loading_screen", "lastworldpanorama")),
+            Map.entry("farmersdelight", new Rule(Patch.POWERFUL_STOVE, "farmersdelight", "powerfuljs")),
+            Map.entry("lifecycle", new Rule(Patch.LOADING_EVENTS)),
+            Map.entry("lifecycle.MinecraftMixin", new Rule(Patch.RESOURCE_RECOVERY)));
 
     private static boolean loaded(String modId) {
         var mods = LoadingModList.get();
@@ -222,51 +246,41 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             String flag = "zinzincfix.mod." + id;
             publishFlag(flag, loaded(id));
         }
-        boolean sizedFluids = usesSizedFluidIngredients();
-        publishFlag("zinzincfix.compat.createSizedFluids", loaded("powerfuljs") && sizedFluids);
-        publishFlag("zinzincfix.compat.kubejsCreateCodecs", loaded("kubejs_create") && sizedFluids);
-        publishFlag("zinzincfix.compat.abstractStove", usesAbstractStove());
-        publishFlag("zinzincfix.compat.legacyCoasterScan", usesLegacyCoasterScan());
-        publishFlag("zinzincfix.compat.modernEmfRagdoll", usesModernEmfRagdollState());
-        publishFlag("zinzincfix.compat.sodiumQuadRename", usesSodiumQuadRename());
-        publishFlag("zinzincfix.compat.createBetterFpsWriter", usesRenamedVertexWriter());
+        for (Patch patch : List.of(Patch.NORTHSTAR_ICE, Patch.PONDER_SCALE, Patch.SIMULATED_PICKING,
+                Patch.FACTORY_PANEL_PICK, Patch.CARTOGRAPHY_ICONS, Patch.XAERO_MAP_DRAG,
+                Patch.TIME_SCALE_EMF, Patch.LEAD_TOUCH_MOTION)) {
+            publishFlag("zinzincfix.disabled." + patch.path, !ActivePatches.enabled(patch));
+        }
+        boolean fluids = ActivePatches.enabled(Patch.POWERFUL_FLUIDS) && loaded("powerfuljs");
+        boolean codecs = ActivePatches.enabled(Patch.KUBEJS_CREATE) && loaded("kubejs_create");
+        boolean sizedFluids = (fluids || codecs) && usesSizedFluidIngredients();
+        publishFlag("zinzincfix.compat.createSizedFluids", fluids && sizedFluids);
+        publishFlag("zinzincfix.compat.kubejsCreateCodecs", codecs && sizedFluids);
+        publishFlag("zinzincfix.compat.abstractStove", ActivePatches.enabled(Patch.POWERFUL_STOVE) && usesAbstractStove());
+        publishFlag("zinzincfix.compat.legacyCoasterScan", ActivePatches.enabled(Patch.COASTER_SCAN) && usesLegacyCoasterScan());
+        publishFlag("zinzincfix.compat.modernEmfRagdoll", ActivePatches.enabled(Patch.RAGDOLL_EMF) && usesModernEmfRagdollState());
+        publishFlag("zinzincfix.compat.sodiumQuadRename", ActivePatches.enabled(Patch.VEIL_SODIUM) && usesSodiumQuadRename());
+        publishFlag("zinzincfix.compat.createBetterFpsWriter", ActivePatches.enabled(Patch.HYDRAULIC_PRESS) && usesRenamedVertexWriter());
     }
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (!mixinClassName.startsWith(MIXIN_ROOT)) return false;
         String relative = mixinClassName.substring(MIXIN_ROOT.length());
-        if (relative.startsWith("createfood.")) {
-            return loaded("createfood")
-                    && LoadingModList.get().getModFileById("createfood").versionString().equals("3.1.0");
-        }
-        if (relative.startsWith("client.oreganized.")) {
-            if (!loaded("oreganized")) return false;
-            return switch (relative) {
-                case "client.oreganized.FancyWorldAnimationsMixin" -> loaded("fwa");
-                case "client.oreganized.TouchNMotionLeadContactMixin",
-                     "client.oreganized.TouchNMotionLeadDoorMixin",
-                     "client.oreganized.TouchNMotionLeadReachMixin" -> loaded("touch_n_motion");
-                case "client.oreganized.OreganizedPushingRendererMixin" -> loaded("oreganized_plumbum");
-                default -> false;
-            };
-        }
-        if (relative.startsWith("client.ragdoll.Emf"))
-            return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
-        if (relative.equals("client.enhancedvisuals.RainHandlerMixin"))
-            return loaded("enhancedvisuals") && usesSableRainHeight();
-        if (relative.equals("client.seamless.OnLeaveHelperMixin"))
-            return loaded("seamless_loading_screen") && loaded("lastworldpanorama");
-        if (relative.startsWith("client.enhancedvisuals."))
-            return loaded("enhancedvisuals") && loaded("reforgedplaymod");
-        if (relative.equals("farmersdelight.AbstractStoveAccessor"))
-            return Boolean.getBoolean("zinzincfix.compat.abstractStove");
-        if (relative.equals("simulatedcoasters.CoasterCartPlotScanMixin"))
-            return Boolean.getBoolean("zinzincfix.compat.legacyCoasterScan");
         int separator = relative.lastIndexOf('.');
         if (separator < 0) return false;
-        String modId = MODS.get(relative.substring(0, separator));
-        return modId != null && loaded(modId);
+        Rule rule = RULES.getOrDefault(relative, RULES.get(relative.substring(0, separator)));
+        if (rule == null || !rule.applies()) return false;
+        if (relative.startsWith("createfood."))
+            return LoadingModList.get().getModFileById("createfood").versionString().equals("3.1.0");
+        if (relative.startsWith("client.ragdoll.Emf"))
+            return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
+        return switch (relative) {
+            case "client.enhancedvisuals.RainHandlerMixin" -> usesSableRainHeight();
+            case "farmersdelight.AbstractStoveAccessor" -> Boolean.getBoolean("zinzincfix.compat.abstractStove");
+            case "simulatedcoasters.CoasterCartPlotScanMixin" -> Boolean.getBoolean("zinzincfix.compat.legacyCoasterScan");
+            default -> true;
+        };
     }
 
     @Override public String getRefMapperConfig() { return null; }

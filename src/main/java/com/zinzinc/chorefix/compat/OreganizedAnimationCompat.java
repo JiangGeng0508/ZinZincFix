@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.compat;
 
+import com.zinzinc.chorefix.config.ActivePatches;
+import com.zinzinc.chorefix.config.Patch;
 import com.zinzinc.chorefix.ZinZincFix;
 import java.lang.reflect.Method;
 import java.util.UUID;
@@ -27,7 +29,7 @@ public final class OreganizedAnimationCompat {
 
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(OreganizedAnimationCompat::registerPunchy);
+        if (ActivePatches.enabled(Patch.PUNCHY_PUSH)) event.enqueueWork(OreganizedAnimationCompat::registerPunchy);
     }
 
     public static void initialize() {

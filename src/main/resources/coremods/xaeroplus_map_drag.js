@@ -24,7 +24,8 @@ function initializeCoreMod() {
         'xaeroplus_native_map_drag': {
             'target': {'type': 'CLASS', 'name': 'xaeroplus.mixin.client.MixinGuiMap'},
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.xaeroplus') ||
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.gameplay.xaeroMapDrag') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.xaeroplus') ||
                     !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.xaeroworldmap')) return node;
                 var click = null;
                 var render = null;

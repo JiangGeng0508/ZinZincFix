@@ -9,7 +9,8 @@ function initializeCoreMod() {
                 'name': 'com.lightning.northstar.mixin.block.IceBlockMixin'
             },
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.northstar') ||
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.compatibility.northstarIce') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.northstar') ||
                     !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.spelunkery')) return node;
                 // Spelunkery 0.4.4 merges melt() at priority 1000. Northstar 0.6.6
                 // injects into it at the same priority, which INVOKE disallows.

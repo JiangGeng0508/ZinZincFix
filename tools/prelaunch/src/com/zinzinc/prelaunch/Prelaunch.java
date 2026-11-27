@@ -5,6 +5,7 @@ import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.core.Config;
 import com.electronwill.nightconfig.toml.TomlParser;
 import com.electronwill.nightconfig.toml.TomlWriter;
+import com.zinzinc.chorefix.config.Patch;
 
 import javax.swing.JOptionPane;
 import java.io.StringReader;
@@ -31,10 +32,12 @@ public final class Prelaunch {
         boolean syncOnly = List.of(args).contains("--sync-only");
         boolean noDialog = List.of(args).contains("--no-dialog");
         try {
-            synchronize(instance);
+            var disabled = disabledPatches(instance);
+            synchronize(instance, !disabled.contains(Patch.XAERO_DEPENDENCY));
             if (!syncOnly) {
                 try (var paths = Files.list(instance.resolve("mods"))) {
-                    for (Path jar : paths.filter(Prelaunch::enabledJar).toList()) CslPatcher.patch(instance, jar);
+                    for (Path jar : paths.filter(Prelaunch::enabledJar).toList())
+                        CslPatcher.configure(instance, jar, !disabled.contains(Patch.SKIN_LOADER_GUARD));
                 }
             }
         } catch (Exception failure) {
@@ -49,7 +52,22 @@ public final class Prelaunch {
         }
     }
 
+    private static Set<Patch> disabledPatches(Path instance) throws Exception {
+        Path config = instance.resolve("config");
+        Path defaults = instance.resolve("defaultconfigs");
+        Path fml = config.resolve("fml.toml");
+        if (Files.notExists(config.resolve(Patch.FILE)) && Files.exists(fml)) {
+            Object configured = parse(Files.readString(fml)).get("defaultConfigPath");
+            if (configured instanceof String path) defaults = instance.resolve(path);
+        }
+        return Patch.readDisabled(config, defaults);
+    }
+
     public static boolean synchronize(Path instance) throws Exception {
+        return synchronize(instance, !disabledPatches(instance).contains(Patch.XAERO_DEPENDENCY));
+    }
+
+    private static Set<String> activeIds(Path instance) throws Exception {
         Set<String> ids = new HashSet<>();
         try (var paths = Files.list(instance.resolve("mods"))) {
             for (Path path : paths.filter(Prelaunch::enabledJar).toList()) {
@@ -70,6 +88,11 @@ public final class Prelaunch {
                 }
             }
         }
+        return ids;
+    }
+
+    private static boolean synchronize(Path instance, boolean automatic) throws Exception {
+        Set<String> ids = automatic ? activeIds(instance) : Set.of();
         Path configPath = instance.resolve("config/fml.toml");
         byte[] original = Files.exists(configPath) ? Files.readAllBytes(configPath) : new byte[0];
         String originalText = new String(original, StandardCharsets.UTF_8);
@@ -82,6 +105,7 @@ public final class Prelaunch {
             document.set("dependencyOverrides", table);
         }
         Object existing = table.get(TARGET);
+        if (!automatic && !OVERRIDES.equals(existing)) return false;
         if (existing != null && (!(existing instanceof List<?> list) || !OVERRIDES.containsAll(list))) {
             throw new IllegalStateException("Custom dependency overrides for " + TARGET + "; preserve and merge them manually");
         }

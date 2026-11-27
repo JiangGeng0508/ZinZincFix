@@ -6,7 +6,8 @@ function initializeCoreMod() {
         'oreganized_tnm_body_pose': {
             'target': {'type': 'CLASS', 'name': 'galena.oreganized.plumbum.mixin.client.HumanoidModelMixin'},
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.touch_n_motion') ||
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.visuals.leadTouchMotion') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.touch_n_motion') ||
                     !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.oreganized_plumbum')) return node;
                 var replacements = 0;
                 for (var i = 0; i < node.methods.size(); i++) {

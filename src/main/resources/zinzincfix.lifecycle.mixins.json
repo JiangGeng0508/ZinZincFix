@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.zinzinc.chorefix.mixin.lifecycle",
+  "plugin": "com.zinzinc.chorefix.compat.OptionalModMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": ["NeoForgeMixin", "ClientModLoaderMixin", "MinecraftMixin"],
   "injectors": {"defaultRequire": 1}

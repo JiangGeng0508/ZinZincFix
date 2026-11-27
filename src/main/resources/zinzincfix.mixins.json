@@ -28,6 +28,7 @@
     "subtleeffects.FireflyManagerMixin",
     "subtleeffects.BiomeEffectsManagerMixin",
     "replaymod.PacketListenerMixin",
+    "replaymod.RecordingStateMixin",
     "replaymod.GuiRecordingControlsMixin",
     "replaymod.ScreenWidgetAccessor",
     "replaymod.ReplayFilesServiceMixin",

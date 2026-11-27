@@ -2,7 +2,8 @@
 allprojects {
     afterEvaluate {
         def mods = file(providers.gradleProperty('treeMods').get())
-        def baseline = providers.gradleProperty('treeBaseline').isPresent()
+        def switchesOff = providers.gradleProperty('treeSwitchesOff').isPresent()
+        def baseline = providers.gradleProperty('treeBaseline').isPresent() || switchesOff
         def sodium = providers.gradleProperty('treeSodium').isPresent()
         def originals = ['treephysics-*.jar', 'sable-neoforge-*.jar', 'create-1.21.1-6*.jar',
                          'creategarnished-*.jar', 'Patchouli-*.jar'].collect { pattern ->
@@ -50,12 +51,18 @@ allprojects {
             dependencies.add('localRuntime', libraries)
             dependencies.add('localRuntime', files(bootstrap))
         }
-        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        if (!baseline || switchesOff) dependencies.add('localRuntime', files(tasks.named('jar')))
         neoForge.mods { tree_smoke { sourceSet(probe) } }
         def directory = file("build/tree-smoke/${baseline ? 'baseline' : 'patched'}/${System.currentTimeMillis()}")
         def prepare = tasks.register('prepareTreeSmoke') {
             doLast {
                 directory.mkdirs()
+                if (switchesOff) {
+                    def config = new File(directory, 'config')
+                    config.mkdirs()
+                    new File(config, 'zinzincfix-patches.toml').text =
+                            '[gameplay]\ntreeLeafGroups=false\n[visuals]\ngarnishedFaces=false\n'
+                }
                 new File(directory, 'eula.txt').setText('eula=true\n', 'UTF-8')
                 new File(directory, 'server.properties').setText('level-type=minecraft:flat\nview-distance=2\nsimulation-distance=2\nserver-port=0\nonline-mode=false\n', 'UTF-8')
                 new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nmaxFps:60\npauseOnLostFocus:false\n', 'UTF-8')

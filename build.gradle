@@ -16,6 +16,7 @@ java {
     withSourcesJar()
 }
 
+sourceSets.main.java.srcDir('src/shared/java')
 sourceSets.main.resources {
     srcDir('src/generated/resources')
     exclude('src/generated/**/.cache')
@@ -77,6 +78,7 @@ dependencies {
 // Keep the launcher helper and its libraries separate from the Minecraft mod.
 def prelaunch = sourceSets.create('prelaunch') {
     java.srcDir('tools/prelaunch/src')
+    java.srcDir('src/shared/java')
     compileClasspath = configurations.prelaunchLibraries
 }
 def prelaunchBootstrap = sourceSets.create('prelaunchBootstrap') {

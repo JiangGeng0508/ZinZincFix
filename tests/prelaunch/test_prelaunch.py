@@ -89,6 +89,51 @@ class PrelaunchTests(unittest.TestCase):
                 self.invoke(instance, 1)
                 self.assertEqual(config.read_text(), content)
 
+    def test_xaero_switch_reversible_and_preserves_custom_override(self):
+        with tempfile.TemporaryDirectory() as directory:
+            instance = Path(directory)
+            self.jars(instance, [TARGET, DEPENDENCY])
+            config = instance / "config"
+            config.mkdir()
+            switches = config / "zinzincfix-patches.toml"
+            fml = config / "fml.toml"
+            self.invoke(instance)
+            switches.write_text("[prelaunch]\nxaeroDependency=false\n")
+            self.invoke(instance)
+            self.assertNotIn(TARGET, tomllib.loads(fml.read_text())["dependencyOverrides"])
+            fml.write_text('[dependencyOverrides]\nxaeros_playerposition=["+custom"]\n')
+            original = fml.read_bytes()
+            self.invoke(instance)
+            self.assertEqual(fml.read_bytes(), original)
+            fml.write_text("[dependencyOverrides]\n")
+            switches.write_text("[prelaunch]\nxaeroDependency=true\n")
+            self.invoke(instance)
+            self.assertEqual(tomllib.loads(fml.read_text())["dependencyOverrides"][TARGET],
+                             ["-xaerominimap", "+xaerominimap"])
+
+    @unittest.skipUnless(os.environ.get("CSL_TEST_JAR"), "Set CSL_TEST_JAR to a CustomSkinLoader Universal jar")
+    def test_skin_guard_off_on_off(self):
+        with tempfile.TemporaryDirectory() as directory:
+            instance = Path(directory)
+            (instance / "mods").mkdir()
+            (instance / "config").mkdir()
+            jar = instance / "mods/skin.jar"
+            shutil.copyfile(os.environ["CSL_TEST_JAR"], jar)
+            service = "customskinloader/bootstrap/forge/v2/TransformationService.class"
+            guard = "com/zinzinc/chorefix/bootstrap/CslStartupGuard.class"
+            with zipfile.ZipFile(jar) as archive:
+                upstream = {n: archive.read(n) for n in archive.namelist() if n not in (service, guard)}
+            for enabled in (False, True, False, False, True):
+                switches = instance / "config/zinzincfix-patches.toml"
+                switches.write_text(f"[prelaunch]\nskinLoaderGuard={str(enabled).lower()}\n")
+                result = subprocess.run([JAVA, "-jar", str(JAR), str(instance), "--no-dialog"],
+                                        capture_output=True, text=True, errors="replace")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                with zipfile.ZipFile(jar) as archive:
+                    self.assertEqual(guard in archive.namelist(), enabled)
+                    self.assertEqual(b"hasNeoForgeErrors" in archive.read(service), enabled)
+                    self.assertEqual({n: archive.read(n) for n in archive.namelist() if n not in (service, guard)}, upstream)
+
     def test_installer_preserves_existing_command_and_is_idempotent(self):
         spec = importlib.util.spec_from_file_location("installer", ROOT / "tools/install_prelaunch.py")
         installer = importlib.util.module_from_spec(spec)

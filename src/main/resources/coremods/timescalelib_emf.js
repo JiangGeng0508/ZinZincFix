@@ -8,7 +8,8 @@ function initializeCoreMod() {
         'timescalelib_emf_entity_guard': {
             'target': {'type': 'CLASS', 'name': 'com.xm666.timescalelib.mixin.entity_model_features.TickDeltaMixin'},
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.timescalelib') ||
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.visuals.timeScaleEmf') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.timescalelib') ||
                     !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.entity_model_features')) return node;
                 var replacements = 0;
                 for (var i = 0; i < node.methods.size(); i++) {

@@ -60,7 +60,16 @@ def sync_instance(instance, dry_run=False):
     original = config.read_bytes()
     bom = original.startswith(b"\xef\xbb\xbf")
     document = tomlkit.parse(original.decode("utf-8-sig"))
-    ids = active_mod_ids(instance / "mods")
+    switches = instance / "config/zinzincfix-patches.toml"
+    if not switches.exists():
+        switches = instance / document.get("defaultConfigPath", "defaultconfigs") / switches.name
+    automatic = True
+    if switches.exists():
+        settings = tomllib.loads(switches.read_text(encoding="utf-8-sig"))
+        automatic = settings.get("prelaunch", {}).get("xaeroDependency") is not False
+    if not automatic and document.get("dependencyOverrides", {}).get(TARGET) != OVERRIDES:
+        return
+    ids = active_mod_ids(instance / "mods") if automatic else set()
     if not synchronize(document, ids):
         print("Xaero dependency overrides already match enabled mods")
         return

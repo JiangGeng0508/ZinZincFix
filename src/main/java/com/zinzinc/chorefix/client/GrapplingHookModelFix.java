@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.client;
 
+import com.zinzinc.chorefix.config.ActivePatches;
+import com.zinzinc.chorefix.config.Patch;
 import com.zinzinc.chorefix.ZinZincFix;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
@@ -18,7 +20,7 @@ public final class GrapplingHookModelFix {
 
     @SubscribeEvent
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
-        if (!ModList.get().isLoaded(GRAPPLING_HOOKS_MOD_ID)) {
+        if (!ActivePatches.enabled(Patch.GRAPPLING_MODELS) || !ModList.get().isLoaded(GRAPPLING_HOOKS_MOD_ID)) {
             return;
         }
 

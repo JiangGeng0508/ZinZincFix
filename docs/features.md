@@ -4,6 +4,14 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
+## 1.1.13 补丁开关
+
+在「模组 → ZinZincFix → 配置」中选择功能并保存，重启游戏生效。专用服务器编辑本实例的 `config/zinzincfix-patches.toml` 后重启。配置按游戏功能、模组兼容、渲染与界面、性能优化、加载保护、启动前工具分组。初始值均为 `true`，需要可选模组的补丁会继续检查模组及接口版本。
+
+例如，`gameplay.createFoodPlacement` 控制石头等建材的放置修复，`gameplay.ccModernPickaxe` 控制工具等级修复，`compatibility.hydraulicPress` 控制液压机加热配方渲染修复。关闭 `gameplay.worldPlayTime` 会暂停累计并隐藏选档界面的总时长，再次开启会从已有记录继续累计。
+
+两个启动前开关由同版本的 `zinzincfix-prelaunch.jar` 在启动器调用时读取。关闭 Xaero 依赖同步会撤销工具写入的标准覆盖组合，其他自定义覆盖会保留。关闭 CustomSkinLoader 保护会撤销此前安装的保护代码，再次开启会重新应用。工具修改文件前会备份原件。
+
 ## 1.1.12 跨存档累计游玩时间
 
 安装 World Play Time 后，单人游戏选档界面会在标题下显示「本实例总游玩时间」。首次打开选档界面或直接启动本地世界时，补丁汇总已有存档中各玩家的 `minecraft:play_time`。备份目录和压缩包位于 `saves` 外时会自动跳过。如果 `saves` 中也放了世界副本，可在首次导入前创建 UTF-8 文件 `config/zinzincfix-playtime-exclude.txt`，每行填写一个要跳过的存档文件夹原名。排除项只影响导入，今后在该世界新玩的时间仍会累计。

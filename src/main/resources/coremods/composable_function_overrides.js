@@ -63,7 +63,8 @@ function initializeCoreMod() {
         'factory_panel_inherited_pick_hook': {
             'target': {'type': 'CLASS', 'name': 'com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock'},
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.create') ||
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.gameplay.factoryPanelPick') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.create') ||
                     !(ASMAPI.getSystemPropertyFlag('zinzincfix.mod.deployer') ||
                       ASMAPI.getSystemPropertyFlag('zinzincfix.mod.fluidlogistics'))) return node;
                 return inheritedHook(node, 'getCloneItemStack', pickDesc, Op.ACC_PUBLIC, 5, Op.ARETURN);
@@ -72,7 +73,8 @@ function initializeCoreMod() {
         'fluid_logistics_explicit_pick_overwrite': {
             'target': {'type': 'CLASS', 'name': 'com.yision.fluidlogistics.mixin.logistics.FactoryGaugeHostBlockMixin'},
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.create') ||
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.gameplay.factoryPanelPick') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.create') ||
                     !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.fluidlogistics')) return node;
                 var method = methodNamed(node, 'getCloneItemStack', pickDesc);
                 if (method === null) return node;
@@ -95,7 +97,8 @@ function initializeCoreMod() {
         'deployer_composable_pick': {
             'target': {'type': 'CLASS', 'name': 'net.liukrast.deployer.lib.mixin.FactoryPanelBlockMixin'},
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.create') ||
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.gameplay.factoryPanelPick') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.create') ||
                     !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.deployer')) return node;
                 var method = methodNamed(node, 'getCloneItemStack', pickDesc);
                 if (method === null) return node;
@@ -155,14 +158,16 @@ function initializeCoreMod() {
         'cartography_inherited_tick_hook': {
             'target': {'type': 'CLASS', 'name': 'net.minecraft.client.gui.screens.inventory.CartographyTableScreen'},
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.moonlight')) return node;
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.compatibility.cartographyIcons') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.moonlight')) return node;
                 return inheritedHook(node, 'containerTick', '()V', Op.ACC_PROTECTED, 0, Op.RETURN);
             }
         },
         'moonlight_composable_cartography_tick': {
             'target': {'type': 'CLASS', 'name': 'net.mehvahdjukaar.moonlight.core.mixins.CartographyTableScreenMixin'},
             'transformer': function (node) {
-                if (!ASMAPI.getSystemPropertyFlag('zinzincfix.mod.moonlight')) return node;
+                if (ASMAPI.getSystemPropertyFlag('zinzincfix.disabled.compatibility.cartographyIcons') ||
+                    !ASMAPI.getSystemPropertyFlag('zinzincfix.mod.moonlight')) return node;
                 var method = methodNamed(node, 'containerTick', '()V');
                 if (method === null) return node;
                 var instructions = method.instructions.toArray();

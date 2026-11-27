@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.client;
 
+import com.zinzinc.chorefix.config.ActivePatches;
+import com.zinzinc.chorefix.config.Patch;
 import com.zinzinc.chorefix.ZinZincFix;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
@@ -15,6 +17,7 @@ public final class ClientCommands {
 
     @SubscribeEvent
     public static void register(RegisterClientCommandsEvent event) {
+        if (!ActivePatches.enabled(Patch.CLEAR_CHAT)) return;
         var clear = Commands.literal("clearchat").executes(context -> {
             // Match F3+D: clear displayed/received messages, retain sent history.
             Minecraft.getInstance().gui.getChat().clearMessages(false);

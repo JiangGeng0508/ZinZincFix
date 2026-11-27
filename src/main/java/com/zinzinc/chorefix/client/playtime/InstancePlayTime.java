@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package com.zinzinc.chorefix.client.playtime;
 
+import com.zinzinc.chorefix.config.ActivePatches;
+import com.zinzinc.chorefix.config.Patch;
 import com.zinzinc.chorefix.ZinZincFix;
 import java.io.IOException;
 import java.util.HashMap;
@@ -57,7 +59,7 @@ public final class InstancePlayTime {
     @SubscribeEvent
     public static void starting(ServerAboutToStartEvent event) {
         if (!(event.getServer() instanceof IntegratedServer integrated)
-                || !ModList.get().isLoaded("worldplaytime")) return;
+                || !ActivePatches.enabled(Patch.WORLD_PLAY_TIME) || !ModList.get().isLoaded("worldplaytime")) return;
         open(); // Also covers Quick Play and creating the first world without visiting the selector.
         server = integrated;
         previous.clear();

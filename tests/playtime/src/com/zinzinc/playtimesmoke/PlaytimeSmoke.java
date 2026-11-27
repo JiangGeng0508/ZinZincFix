@@ -39,6 +39,7 @@ public final class PlaytimeSmoke {
     private int step, frames, ticks, pauseTicks, pausedStat;
 
     public PlaytimeSmoke() {
+        new PatchScreenChecks();
         if (phase == null) return;
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::rendered);

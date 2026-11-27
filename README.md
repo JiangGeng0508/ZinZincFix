@@ -1,8 +1,8 @@
 # ZinZincFix
 
-Minecraft 1.21.1 / NeoForge 21.1.565+ 整合包兼容与性能补丁。对应模组未安装时，自动跳过相关补丁。
+Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容与性能补丁。对应模组未安装时，自动跳过相关补丁。
 
-当前版本：**1.1.12**。源码与反馈：[GitHub](https://github.com/JiangGeng0508/ZinZincFix) · [问题反馈](https://github.com/JiangGeng0508/ZinZincFix/issues) · [更新记录](CHANGELOG.md)。
+当前版本：**1.1.13**。源码与反馈：[GitHub](https://github.com/JiangGeng0508/ZinZincFix) · [问题反馈](https://github.com/JiangGeng0508/ZinZincFix/issues) · [更新记录](CHANGELOG.md)。
 
 ## 构建与安装
 
@@ -14,16 +14,18 @@ Minecraft 1.21.1 / NeoForge 21.1.565+ 整合包兼容与性能补丁。对应模
 
 Linux / macOS 使用 `./gradlew build`。
 
-- `build/libs/zinzincfix-1.1.12.jar`：放入 `mods`，替换旧版 Mod JAR。
+- `build/libs/zinzincfix-1.1.13.jar`：放入 `mods`，替换旧版 Mod JAR。
 - `build/libs/zinzincfix-prelaunch.jar`：独立启动前工具，通过启动器调用；接入方法见 [功能详情](docs/features.md)，不要放入 `mods`。
-- `build/libs/zinzincfix-1.1.12-sources.jar`：Mod 源码。
-- `build/distributions/zinzincfix-1.1.12-sources.zip`：完整项目源码，包含 prelaunch、构建脚本、文档和测试。
+- `build/libs/zinzincfix-1.1.13-sources.jar`：Mod 源码。
+- `build/distributions/zinzincfix-1.1.13-sources.zip`：完整项目源码，包含 prelaunch、构建脚本、文档和测试。
 
 ## 许可证
 
 项目自有内容使用 **GNU Affero General Public License v3（AGPLv3）**，SPDX 标识为 `AGPL-3.0-only`。完整条款见 [LICENSE](LICENSE)，第三方版权与许可见 [NOTICE.md](NOTICE.md)；正式 JAR 内附相应声明。
 
 ## 功能
+
+在「模组 → ZinZincFix → 配置」中可以逐项切换补丁，也可以编辑实例目录下的 `config/zinzincfix-patches.toml`。所有开关默认开启，修改后重启对应的客户端或专用服务器生效。
 
 - **World Play Time** 在选档界面显示本实例所有本地存档的累计游玩时间，删档后仍保留。
 - **DnDesires / Create Better FPS / Sodium**：修复液压机加热及超级加热配方在 JEI、EMI 中的燃烧室绘制。

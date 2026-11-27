@@ -1,6 +1,6 @@
 # 可选模组与依赖覆盖检查
 
-Mixin plugin 使用加载阶段的 `LoadingModList`，避免在 Mixin 准备时使用尚未初始化的运行期 `ModList` 或主动加载目标模组类。未登记的 Mixin 包默认禁用。两份可选模组 Mixin 配置共享 plugin，覆盖客户端配置补丁、性能补丁和双端 Coasters 补丁。`zinzincfix.lifecycle.mixins.json` 独立应用于客户端 NeoForge，不依赖可选模组；专用服务端不应用它。
+所有 Mixin 配置共享同一 plugin。它先检查本次启动的功能开关，再通过加载阶段的 `LoadingModList` 检查可选模组。客户端 NeoForge 的事件保护与资源恢复补丁各有一个开关，二者都可以在没有其他模组时使用。
 
 Coremod 的 Nashorn 沙箱不允许直接引用 `LoadingModList`。Plugin 在配置加载时发布已发现模组的状态，转换器执行时通过 `ASMAPI.getSystemPropertyFlag` 检查；尚未发布时默认为禁用。Coremods 7.0.3 的该 API 会把 `coremod.<key>` 的值作为第二个系统属性名解析，代码同时写入对应的名称和布尔值。
 
