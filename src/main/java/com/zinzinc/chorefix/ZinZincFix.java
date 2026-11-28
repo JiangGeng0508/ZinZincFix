@@ -22,6 +22,7 @@ import org.slf4j.Logger;
 public final class ZinZincFix {
     public static final String MODID = "zinzincfix";
     public static final Logger LOGGER = LogUtils.getLogger();
+    private static ModConfigSpec.IntValue cuttingBatchSize;
 
     public ZinZincFix(ModContainer container, IEventBus bus) {
         var builder = new ModConfigSpec.Builder();
@@ -29,9 +30,16 @@ public final class ZinZincFix {
             builder.comment(patch.comment).translation("zinzincfix.configuration." + patch.path)
                     .gameRestart().define(patch.path, true);
         }
+        cuttingBatchSize = builder.comment("Hands-On Delight: maximum ingredients processed per completed cutting-board sequence.")
+                .translation("zinzincfix.configuration.gameplay.handsOnCuttingBatchSize")
+                .gameRestart().defineInRange("gameplay.handsOnCuttingBatchSize", 1, 1, 16);
         container.registerConfig(ModConfig.Type.STARTUP, builder.build(), Patch.FILE);
         if (ActivePatches.enabled(Patch.TREE_LEAF_GROUPS) && ModList.get().isLoaded("treephysics")
                 && ModList.get().isLoaded("creategarnished")) bus.addListener(ZinZincFix::addLeafGroups);
+    }
+
+    public static int cuttingBatchSize() {
+        return cuttingBatchSize.get();
     }
 
     private static void addLeafGroups(AddPackFindersEvent event) {

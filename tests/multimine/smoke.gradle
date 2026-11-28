@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('multiMineMods').get())
+        def probe = sourceSets.create('multiMineSmoke') {
+            java.srcDir('tests/multimine/src')
+            resources.srcDir('tests/multimine/resources')
+            compileClasspath += sourceSets.main.compileClasspath + fileTree(mods) { include 'multimine-*.jar' }
+        }
+        tasks.register('multiMineProbeJar', Jar) {
+            archiveFileName = 'multimine-probe.jar'
+            destinationDirectory = layout.buildDirectory.dir('multimine-smoke')
+            from(probe.output)
+        }
+    }
+}

@@ -4,6 +4,24 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
+## 1.1.16 Hands-On Delight 砧板切割数量
+
+Hands-On Delight 1.7.2 的交互砧板完成一组切割动作时，最多连续处理 16 份原料。ZinZincFix 将这项数量改为可配置，默认处理 1 份。每份原料沿用原配方的产物、切割位置和工具耐久消耗。
+
+在「模组 → ZinZincFix → 配置 → 游戏功能 → Hands-On Delight 每刀处理数量」设置 1–16，或编辑实例目录的 `config/zinzincfix-patches.toml`，在 `[gameplay]` 下设置 `handsOnCuttingBatchSize`。设为 16 可使用原批量，重启后生效。多人联机由运行世界的服务端配置决定，单人游戏使用本实例配置。
+
+## 1.1.15 Multi Mine 方块续挖
+
+Multi Mine 1.21.1.1NF 会通过反射缓存 `MultiPlayerGameMode` 中第一个值大于 0 且小于 1 的浮点字段。首次点击时，原版挖掘进度为 0。Simulated Coasters 0.1.6 注入的静态常量 `CREATIVE_CURVED_TRACK_DIG_PER_TICK` 为 `0.125`，会被误选为进度字段。
+
+补丁直接读写原版的 `destroyProgress`，只在按住挖掘且事件位置与原版当前目标一致时同步。Multi Mine 继续处理缓存、联机同步、黑名单和裂纹恢复时间。游戏功能中的 `gameplay.multiMine` 开关默认开启，修改后重启生效。验证见 [Multi Mine 回归](../tests/multimine/README.md)。
+
+## 1.1.14 Carry On / ParCool 搬运姿势
+
+安装 EMF Compat: Carry On 和 ParCool 3.4 后，补丁使用 EMF Compat 的搬运判定来取消 ParCool 的起招和继续事件。已经开始的动作沿用 ParCool 自身的结束及同步流程。搬运时清除跑酷的残留动画和镜头效果，蓄力跳、落地翻滚和闪避的附加效果也会停用。放下后动作可以立即再次触发。
+
+在「模组 → ZinZincFix → 配置 → 游戏功能」中可切换该功能，也可以设置 `gameplay.carryOnParkour` 后重启。验证见 [Carry On / ParCool 回归](../tests/carryon-parcool/README.md)。
+
 ## 1.1.13 补丁开关
 
 在「模组 → ZinZincFix → 配置」中选择功能并保存，重启游戏生效。专用服务器编辑本实例的 `config/zinzincfix-patches.toml` 后重启。配置按游戏功能、模组兼容、渲染与界面、性能优化、加载保护、启动前工具分组。初始值均为 `true`，需要可选模组的补丁会继续检查模组及接口版本。

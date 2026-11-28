@@ -51,6 +51,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.ragdoll", new Rule(Patch.RAGDOLL_EMF, "sable_player_ragdoll")),
             Map.entry("client.ragdoll.MobRagdollPlaceholderMixin", new Rule(Patch.RAGDOLL_PLACEHOLDER, "sable_player_ragdoll")),
             Map.entry("client.panorama", new Rule(Patch.PANORAMA_TARGET, "lastworldpanorama")),
+            Map.entry("client.parcool", new Rule(Patch.CARRY_ON_PARKOUR, "carryon", "emf_compat_carry_on", "parcool")),
+            Map.entry("client.multimine", new Rule(Patch.MULTI_MINE, "multimine")),
             Map.entry("client.iris", new Rule(Patch.IRIS_RAGDOLL, "iris")),
             Map.entry("ccmodern", new Rule(Patch.CC_MODERN_PICKAXE, "cc_modern")),
             Map.entry("simulatedcoasters", new Rule(Patch.COASTER_SCAN, "simulatedcoasters")),
@@ -267,12 +269,19 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (!mixinClassName.startsWith(MIXIN_ROOT)) return false;
         String relative = mixinClassName.substring(MIXIN_ROOT.length());
+        if (relative.equals("handsondelight.BoardLogicMixin"))
+            return loaded("handson_delight")
+                    && LoadingModList.get().getModFileById("handson_delight").versionString().equals("1.7.2");
         int separator = relative.lastIndexOf('.');
         if (separator < 0) return false;
         Rule rule = RULES.getOrDefault(relative, RULES.get(relative.substring(0, separator)));
         if (rule == null || !rule.applies()) return false;
         if (relative.startsWith("createfood."))
             return LoadingModList.get().getModFileById("createfood").versionString().equals("3.1.0");
+        if (relative.startsWith("client.parcool."))
+            return LoadingModList.get().getModFileById("parcool").versionString().startsWith("3.4.");
+        if (relative.startsWith("client.multimine."))
+            return LoadingModList.get().getModFileById("multimine").versionString().equals("1.21.1.1NF");
         if (relative.startsWith("client.ragdoll.Emf"))
             return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
         return switch (relative) {

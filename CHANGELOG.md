@@ -1,5 +1,17 @@
 # 更新记录
 
+## 1.1.16 — 2026-11-28
+
+- Hands-On Delight 的交互砧板每次完成切割默认处理 1 份原料。`gameplay.handsOnCuttingBatchSize` 可设为 1–16。
+
+## 1.1.15 — 2026-11-28
+
+- 修复 Multi Mine 误将 Simulated Coasters 的固定值 `0.125` 当成方块挖掘进度的问题。直接读写原版进度，只跟踪当前正在挖掘的方块。
+
+## 1.1.14 — 2026-11-28
+
+- 沿用 EMF Compat 的 Carry On 搬运状态，搬运时禁用 ParCool 动作并清除残留的姿势及镜头动画。新增默认开启的 `gameplay.carryOnParkour` 开关。
+
 ## 1.1.13 — 2026-11-27
 
 - 新增 51 个默认开启的补丁开关，支持游戏内的 NeoForge 配置界面及客户端、专用服务器的 TOML 配置。修改后重启生效。

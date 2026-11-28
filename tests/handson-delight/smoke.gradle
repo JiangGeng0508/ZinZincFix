@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('handsOnMods').get())
+        def batch = providers.gradleProperty('handsOnBatch').getOrElse('default')
+        def originals = fileTree(mods) {
+            include 'handson_delight-*.jar', 'FarmersDelight-*.jar', 'diegesis-*.jar'
+        }
+        def probe = sourceSets.create('handsOnSmoke') {
+            java.srcDir('tests/handson-delight/src')
+            resources.srcDir('tests/handson-delight/resources')
+            compileClasspath += sourceSets.main.compileClasspath + originals
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        dependencies.add('localRuntime', originals + files(tasks.named('jar')))
+        neoForge.mods { hands_on_smoke { sourceSet(probe) } }
+        def directory = file("build/handson-delight-smoke/${batch}/${System.currentTimeMillis()}")
+        def prepare = tasks.register('prepareHandsOnSmoke') {
+            doLast {
+                directory.mkdirs()
+                new File(directory, 'eula.txt').text = 'eula=true\n'
+                new File(directory, 'server.properties').text =
+                        'level-type=minecraft:flat\nview-distance=3\nsimulation-distance=3\nserver-port=0\nonline-mode=false\n'
+                if (batch != 'default') {
+                    def config = new File(directory, 'config')
+                    config.mkdirs()
+                    new File(config, 'zinzincfix-patches.toml').text = "[gameplay]\nhandsOnCuttingBatchSize=${batch}\n"
+                }
+            }
+        }
+        tasks.named('runServer') { dependsOn(prepare) }
+        neoForge.runs.named('server') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'handsOnSmoke.expectedBatch', batch == 'default' ? '1' : batch
+            jvmArguments.add('-Xmx2G')
+        }
+    }
+}

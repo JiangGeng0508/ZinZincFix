@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('carryMods').get())
+        def probe = sourceSets.create('carryParkourSmoke') {
+            java.srcDir('tests/carryon-parcool/src')
+            resources.srcDir('tests/carryon-parcool/resources')
+            compileClasspath += sourceSets.main.compileClasspath + fileTree(mods) {
+                include 'ParCool-*.jar', 'carryon-neoforge*.jar', 'emf_compat_carry_on*.jar'
+            }
+        }
+        tasks.register('carryParkourProbeJar', Jar) {
+            archiveFileName = 'carry-parkour-probe.jar'
+            destinationDirectory = layout.buildDirectory.dir('carry-parkour-smoke')
+            from(probe.output)
+        }
+    }
+}
