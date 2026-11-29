@@ -10,7 +10,7 @@ allprojects {
         def originals = []
         if (!absent) {
             def mods = file(providers.gradleProperty('animationMods').get())
-            ['Oreganized 5.4.5*.jar', 'blueprint-*.jar', 'punchy-3.2b-*.jar',
+            ['Oreganized 5.4.5*.jar', 'blueprint-*.jar', 'punchy-3.2b-*.jar', 'ParCool-*.jar',
              'fwa+*.jar', 'touch_n_motion*.jar', 'emf_compat_core_*.jar',
              'entity_model_features-*.jar', 'entity_texture_features-*.jar'].each { pattern ->
                 if (noTnm && pattern == 'touch_n_motion*.jar') return

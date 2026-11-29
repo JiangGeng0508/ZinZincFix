@@ -43,6 +43,8 @@
   "zinzincfix.configuration.visuals.leadBlockAnimation": "FWA lead block animation updates",
   "zinzincfix.configuration.visuals.leadPushHands": "Oreganized duplicate pushing hands",
   "zinzincfix.configuration.visuals.punchyPush": "Punchy pushing arm and item visibility",
+  "zinzincfix.configuration.visuals.punchyFishingLine": "Keep Punchy fishing lines attached to the rod",
+  "zinzincfix.configuration.visuals.punchyFastRunHands": "Keep Punchy arm animations during ParCool fast running",
   "zinzincfix.configuration.visuals.leadTouchMotion": "Touch'n Motion two-handed lead interactions and body pose",
   "zinzincfix.configuration.performance.coasterScan": "Simulated Coasters ship scanning",
   "zinzincfix.configuration.performance.aliveCombat": "AliveCombat method lookup caching",

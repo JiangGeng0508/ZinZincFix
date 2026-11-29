@@ -1,5 +1,9 @@
 # 更新记录
 
+## 1.1.17 — 2026-11-28
+
+- 修复安装 Punchy 时钓鱼线与鱼竿脱离的问题：手持钓鱼竿时将双手和鱼竿交回原版渲染，令鱼线挂点与可见鱼竿保持一致；其他物品仍由 Punchy 绘制。新增默认开启的 `visuals.punchyFishingLine` 开关。
+
 ## 1.1.16 — 2026-11-28
 
 - Hands-On Delight 的交互砧板每次完成切割默认处理 1 份原料。`gameplay.handsOnCuttingBatchSize` 可设为 1–16。

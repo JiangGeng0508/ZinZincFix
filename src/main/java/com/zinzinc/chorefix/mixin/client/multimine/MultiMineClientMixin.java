@@ -2,17 +2,21 @@
 package com.zinzinc.chorefix.mixin.client.multimine;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(targets = "atomicstryker.multimine.client.MultiMineClient", remap = false)
 abstract class MultiMineClientMixin {
+    private static final int RENDER_ID_BASE = Integer.MIN_VALUE;
+
     @Shadow private BlockPos lastClickedBlock;
     @Shadow private float lastBlockCompletion;
 
@@ -52,5 +56,20 @@ abstract class MultiMineClientMixin {
     private void zinzincfix$restoreProgress(float progress, CallbackInfo callback) {
         ((MiningProgressAccessor) Minecraft.getInstance().gameMode).zinzincfix$setProgress(progress);
         callback.cancel();
+    }
+
+    @Redirect(
+            method = {"updateLocalPartialBlock", "onServerSentPartialBlockDeleteCommand"},
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/multiplayer/ClientLevel;destroyBlockProgress(ILnet/minecraft/core/BlockPos;I)V"
+            )
+    )
+    private void zinzincfix$separateRenderId(ClientLevel level, int id, BlockPos pos, int progress) {
+        // MultiMine uses its array index as the crack-map id. Vanilla uses the
+        // local player's entity id, so stopDestroyBlock can erase a cached crack
+        // whenever those values happen to match. Keep MultiMine in a disjoint
+        // negative range while preserving the same id for updates and removal.
+        level.destroyBlockProgress(RENDER_ID_BASE + id, pos, progress);
     }
 }

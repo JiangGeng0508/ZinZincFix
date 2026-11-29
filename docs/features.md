@@ -2,6 +2,12 @@
 
 Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
+## 1.1.17 Punchy 钓鱼竿与鱼线
+
+安装 Punchy 时，手持钓鱼竿会将该竿和双手交给 Minecraft 原版渲染，使鱼线挂点与鱼竿使用相同的手部变换。其他物品仍使用 Punchy 动画。可在渲染与界面配置中关闭 `visuals.punchyFishingLine`。
+
+验证见 [动画兼容测试](../tests/animations/README.md)。
+
 面向可选模组的 Mixin（包括 accessor）按 NeoForge 已发现的模组 ID 判断是否启用；目标模组缺失时跳过，不加载其类。客户端加载失败保护独立启用，保护游戏事件入口及资源恢复失败后的错误界面。Coremod 同样检查模组 ID，缺少 Moonlight 时不向原版制图台添加 tick 方法，缺少 Deployer / Fluid Logistics 时不向 Create 添加取物方法。Northstar 冰块冲突补丁仅在 Northstar 和 Spelunkery 同时存在时修改优先级。抓钩模型注册已有 `addon_gancho` 存在检查。验证方法见 [可选模组检查](../tests/optionalmods/README.md)。
 
 ## 1.1.16 Hands-On Delight 砧板切割数量

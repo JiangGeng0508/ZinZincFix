@@ -23,8 +23,10 @@ import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.bus.api.Event;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 public final class ClientChecks {
     public static boolean countHands;
@@ -35,6 +37,31 @@ public final class ClientChecks {
     static void run() throws Exception {
         Minecraft mc = Minecraft.getInstance();
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        if (isPresent("com.alrex.parcool.api.unstable.animation.ParCoolAnimationInfoEvent")
+                && isPresent("com.alrex.parcool.client.animation.impl.FastRunningAnimator")) {
+            Class<?> animationInfoClass = Class.forName("com.alrex.parcool.api.unstable.animation.ParCoolAnimationInfoEvent");
+            Class<?> animatorClass = Class.forName("com.alrex.parcool.client.animation.impl.FastRunningAnimator");
+            Class<?> clientPlayerClass = Class.forName("net.minecraft.client.player.AbstractClientPlayer");
+            Class<?> animatorBaseClass = Class.forName("com.alrex.parcool.client.animation.Animator");
+            Object fastRunInfo = animationInfoClass.getConstructor(clientPlayerClass, animatorBaseClass)
+                    .newInstance(mc.player, animatorClass.getConstructor().newInstance());
+            NeoForge.EVENT_BUS.post((Event) fastRunInfo);
+            Object fastRunOption = animationInfoClass.getMethod("getOption").invoke(fastRunInfo);
+            Class<?> animationPartClass = Class.forName("com.alrex.parcool.api.unstable.animation.AnimationPart");
+            Method isCanceled = fastRunOption.getClass().getMethod("isCanceled", animationPartClass);
+            Object leftArm = animationPartClass.getField("LEFT_ARM").get(null);
+            Object rightArm = animationPartClass.getField("RIGHT_ARM").get(null);
+            Object leftLeg = animationPartClass.getField("LEFT_LEG").get(null);
+            Object rightLeg = animationPartClass.getField("RIGHT_LEG").get(null);
+            check((boolean) isCanceled.invoke(fastRunOption, leftArm) == PATCHED,
+                    "ParCool fast run leaves the left arm to Punchy");
+            check((boolean) isCanceled.invoke(fastRunOption, rightArm) == PATCHED,
+                    "ParCool fast run leaves the right arm to Punchy");
+            check(!(boolean) isCanceled.invoke(fastRunOption, leftLeg),
+                    "ParCool fast run keeps its leg animation");
+            check(!(boolean) isCanceled.invoke(fastRunOption, rightLeg),
+                    "ParCool fast run keeps its other leg animation");
+        }
         Class<?> fwa = Class.forName("fr.madu59.fwa.FancyWorldAnimationsClient");
         Method update = fwa.getMethod("onBlockUpdate", BlockPos.class, BlockState.class, BlockState.class);
         var animationsField = fwa.getDeclaredField("animations");
@@ -83,10 +110,14 @@ public final class ClientChecks {
         Method armsTaken = Class.forName("strm.touchnmotion.compat.BodyClaims").getMethod("arms", UUID.class);
         Method hidden = Class.forName("punchy.client.api.ApiRegistry").getMethod("armsHidden");
         Method armorHidden = Class.forName("punchy.client.api.ApiRegistry").getMethod("armorOnArmsByAnotherMod");
+        Method handsLeftToMinecraft = Class.forName("punchy.client.api.ApiRegistry")
+                .getMethod("bothHandsLeftToMinecraft", Object.class);
         Method handOwner = Class.forName("punchy.api.PunchyApi").getMethod("handOwner", boolean.class);
         mc.player.setData(pushTime, mc.level.getGameTime() - 2);
         check(!(boolean) nativePushing.invoke(null, mc.player), "native push state expired");
         check(!(boolean) hidden.invoke(null), "Punchy arms visible while idle");
+        check((boolean) handsLeftToMinecraft.invoke(null, Items.FISHING_ROD.getDefaultInstance()) == PATCHED,
+                "Punchy leaves fishing rods and both hands to vanilla");
 
         // Exercise the original pressure/tick/interaction path rather than setting an
         // independent compatibility flag. This emits FWA's real ClientLevel updates.
@@ -149,5 +180,14 @@ public final class ClientChecks {
     private static void check(boolean condition, String message) {
         checks++;
         if (!condition) throw new AssertionError(message);
+    }
+
+    private static boolean isPresent(String name) {
+        try {
+            Class.forName(name);
+            return true;
+        } catch (ClassNotFoundException | LinkageError absent) {
+            return false;
+        }
     }
 }

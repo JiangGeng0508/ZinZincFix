@@ -47,6 +47,8 @@ public enum Patch {
     LEAD_BLOCK_ANIMATION("visuals.leadBlockAnimation", "FWA 铅制方块平滑动画"),
     LEAD_PUSH_HANDS("visuals.leadPushHands", "Oreganized 重复推门手部修复"),
     PUNCHY_PUSH("visuals.punchyPush", "Punchy 推门时隐藏手臂与物品"),
+    PUNCHY_FISHING_LINE("visuals.punchyFishingLine", "Punchy 钓鱼时保持鱼线与鱼竿连接"),
+    PUNCHY_FAST_RUN_HANDS("visuals.punchyFastRunHands", "ParCool 快跑时保留 Punchy 手部动画"),
     LEAD_TOUCH_MOTION("visuals.leadTouchMotion", "Touch'n Motion 铅门与拉杆双手交互及姿态"),
     COASTER_SCAN("performance.coasterScan", "Simulated Coasters 船体扫描优化"),
     ALIVE_COMBAT("performance.aliveCombat", "AliveCombat 方法查询缓存"),

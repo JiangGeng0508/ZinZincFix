@@ -34,7 +34,7 @@ Linux / macOS 使用 `./gradlew build`。
 - **World Play Time** 在选档界面显示本实例所有本地存档的累计游玩时间，删档后仍保留。
 - **DnDesires / Create Better FPS / Sodium**：修复液压机加热及超级加热配方在 JEI、EMI 中的燃烧室绘制。
 - **Create: Food**：修复放置石头、磨制黑石和木板时误将底块合成为压力板的问题，保留展示食物的加工交互。
-- **Oreganized / FWA / Punchy / Touch'n Motion**：保留铅制方块触发时的平滑动画，隐藏重复的第一人称手部；铅制拉杆和铅门沿用 Touch'n Motion 的被动吸附，扩展为双手。
+- **Oreganized / FWA / Punchy / Touch'n Motion**：保留铅制方块触发时的平滑动画，隐藏重复的第一人称手部；铅制拉杆和铅门沿用 Touch'n Motion 的被动吸附，扩展为双手。使用钓鱼竿时让 Punchy 沿用原版双手与竿的变换，保持鱼线连接在竿上。
 - **Replay**：未开启录制时不提示恢复录像；恢复提示使用正常保存时的右上角“录像名称／X／完成”面板，可改名恢复或放弃。
 - **Ji AFK Cinematic / Replay**：跳过无原版移动输入的摄像机玩家，避免回放期间活动监控闪退，正常游戏仍使用原生 AFK 检测。
 - **Replay / Spatial GUI**：暂停、继续、开始和停止录制按钮随暂停菜单一起变换，保留原生录制操作。

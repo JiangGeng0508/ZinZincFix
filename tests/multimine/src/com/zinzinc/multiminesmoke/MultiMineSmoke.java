@@ -6,9 +6,12 @@ import atomicstryker.multimine.common.PartiallyMinedBlock;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -85,6 +88,7 @@ public final class MultiMineSmoke {
                                     .get(MultiMineClient.instance()));
                     require(saved > 0 && Math.abs(saved - progress(mc)) < 0.0001f, "stone A progress recorded");
                     mc.gameMode.stopDestroyBlock();
+                    require(hasCrack(mc, first), "stone A crack survives mining interruption");
                     step++;
                     held = 0;
                 }
@@ -99,6 +103,7 @@ public final class MultiMineSmoke {
                     savedSecond = cache(second);
                     require(savedSecond > 0 && savedSecond < saved, "stone B independently tracked");
                     mc.gameMode.stopDestroyBlock();
+                    require(hasCrack(mc, second), "stone B crack survives mining interruption");
                     step++;
                 }
                 case 5 -> {
@@ -125,6 +130,16 @@ public final class MultiMineSmoke {
 
     private static float progress(Minecraft mc) throws Exception {
         return field(MultiPlayerGameMode.class, "destroyProgress").getFloat(mc.gameMode);
+    }
+
+    private static boolean hasCrack(Minecraft mc, BlockPos pos) throws Exception {
+        @SuppressWarnings("unchecked")
+        var destroying = (Map<Object, Object>) field(LevelRenderer.class, "destroyingBlocks")
+                .get(field(ClientLevel.class, "levelRenderer").get(mc.level));
+        for (Object progress : destroying.values()) {
+            if (pos.equals(progress.getClass().getMethod("getPos").invoke(progress))) return true;
+        }
+        return false;
     }
 
     private void simulateCoasterHold(Minecraft mc) throws Exception {

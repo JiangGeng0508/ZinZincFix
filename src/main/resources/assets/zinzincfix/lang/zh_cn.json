@@ -43,6 +43,8 @@
   "zinzincfix.configuration.visuals.leadBlockAnimation": "FWA 铅制方块平滑动画",
   "zinzincfix.configuration.visuals.leadPushHands": "Oreganized 重复推门手部修复",
   "zinzincfix.configuration.visuals.punchyPush": "Punchy 推门时隐藏手臂与物品",
+  "zinzincfix.configuration.visuals.punchyFishingLine": "Punchy 钓鱼时保持鱼线与鱼竿连接",
+  "zinzincfix.configuration.visuals.punchyFastRunHands": "ParCool 快跑时保留 Punchy 手部动画",
   "zinzincfix.configuration.visuals.leadTouchMotion": "Touch'n Motion 铅门与拉杆双手交互及姿态",
   "zinzincfix.configuration.performance.coasterScan": "Simulated Coasters 船体扫描优化",
   "zinzincfix.configuration.performance.aliveCombat": "AliveCombat 方法查询缓存",
