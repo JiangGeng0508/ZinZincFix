@@ -4,9 +4,14 @@ package com.zinzinc.animationsmoke;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,9 +46,8 @@ public final class ClientChecks {
                 && isPresent("com.alrex.parcool.client.animation.impl.FastRunningAnimator")) {
             Class<?> animationInfoClass = Class.forName("com.alrex.parcool.api.unstable.animation.ParCoolAnimationInfoEvent");
             Class<?> animatorClass = Class.forName("com.alrex.parcool.client.animation.impl.FastRunningAnimator");
-            Class<?> clientPlayerClass = Class.forName("net.minecraft.client.player.AbstractClientPlayer");
             Class<?> animatorBaseClass = Class.forName("com.alrex.parcool.client.animation.Animator");
-            Object fastRunInfo = animationInfoClass.getConstructor(clientPlayerClass, animatorBaseClass)
+            Object fastRunInfo = animationInfoClass.getConstructor(AbstractClientPlayer.class, animatorBaseClass)
                     .newInstance(mc.player, animatorClass.getConstructor().newInstance());
             NeoForge.EVENT_BUS.post((Event) fastRunInfo);
             Object fastRunOption = animationInfoClass.getMethod("getOption").invoke(fastRunInfo);
@@ -61,6 +65,7 @@ public final class ClientChecks {
                     "ParCool fast run keeps its leg animation");
             check(!(boolean) isCanceled.invoke(fastRunOption, rightLeg),
                     "ParCool fast run keeps its other leg animation");
+            checkParCoolHandRendering(mc, animatorBaseClass);
         }
         Class<?> fwa = Class.forName("fr.madu59.fwa.FancyWorldAnimationsClient");
         Method update = fwa.getMethod("onBlockUpdate", BlockPos.class, BlockState.class, BlockState.class);
@@ -175,6 +180,80 @@ public final class ClientChecks {
         check(!(boolean) armsTaken.invoke(null, mc.player.getUUID()), "TNM arms restored on expiry");
         LeadContactChecks.run();
         System.out.println("ANIMATION " + (PATCHED ? "PATCHED" : "BASELINE") + " PASS: " + checks + " checks");
+    }
+
+    private static void checkParCoolHandRendering(Minecraft mc, Class<?> animatorClass) throws Exception {
+        Class<?> animationClass = Class.forName("com.alrex.parcool.common.attachment.client.Animation");
+        Object animation = animationClass.getMethod("get", Player.class).invoke(null, mc.player);
+        Method removeAnimator = animationClass.getMethod("removeAnimator");
+        Method updateInfo = animationClass.getMethod("updateAnimationInfo", AbstractClientPlayer.class);
+        Class<?> settings = Class.forName("com.alrex.parcool.config.ParCoolConfig$Client$Booleans");
+        Object fpv = settings.getField("EnableFPVAnimation").get(null);
+        Method setFlag = settings.getMethod("set", Boolean.class);
+        Object originalFpv = settings.getMethod("get").invoke(fpv);
+        CameraType originalView = mc.options.getCameraType();
+        var passiveField = animationClass.getDeclaredField("passiveAnimation");
+        passiveField.setAccessible(true);
+        Object passive = passiveField.get(animation);
+        var fallingTicks = passive.getClass().getDeclaredField("fallingAnimationTick");
+        fallingTicks.setAccessible(true);
+        int originalFallingTicks = fallingTicks.getInt(passive);
+        var model = new PlayerModel<AbstractClientPlayer>(mc.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
+        try {
+            setFlag.invoke(fpv, true);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            removeAnimator.invoke(animation);
+            updateInfo.invoke(animation, mc.player);
+            List<Float> vanilla = handPose(mc, model);
+
+            Object chargeJump = Class.forName("com.alrex.parcool.client.animation.impl.ChargeJumpAnimator")
+                    .getConstructor().newInstance();
+            animationClass.getMethod("setAnimator", animatorClass).invoke(animation, chargeJump);
+            updateInfo.invoke(animation, mc.player);
+            checkHandPoseDuringRender(mc, model, vanilla, "charge jump");
+            check(!handPose(mc, model).equals(vanilla), "ParCool charge jump still animates outside hand rendering");
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            check(!handPose(mc, model).equals(vanilla), "ParCool charge jump still animates in third person");
+
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            removeAnimator.invoke(animation);
+            updateInfo.invoke(animation, mc.player);
+            fallingTicks.setInt(passive, 28);
+            check(!handPose(mc, model).equals(vanilla), "ParCool falling still animates outside hand rendering");
+            checkHandPoseDuringRender(mc, model, vanilla, "passive falling");
+        } finally {
+            removeAnimator.invoke(animation);
+            updateInfo.invoke(animation, mc.player);
+            fallingTicks.setInt(passive, originalFallingTicks);
+            mc.options.setCameraType(originalView);
+            setFlag.invoke(fpv, originalFpv);
+        }
+    }
+
+    private static void checkHandPoseDuringRender(Minecraft mc, PlayerModel<AbstractClientPlayer> model,
+            List<Float> vanilla, String action) {
+        boolean[] rendered = {false};
+        Consumer<RenderHandEvent> listener = event -> {
+            rendered[0] = true;
+            check(handPose(mc, model).equals(vanilla) == PATCHED,
+                    "ParCool " + action + " hand pose is suppressed during first-person rendering");
+        };
+        NeoForge.EVENT_BUS.addListener(true, RenderHandEvent.class, listener);
+        try {
+            mc.gameRenderer.itemInHandRenderer.renderHandsWithItems(0.5F, new PoseStack(),
+                    mc.renderBuffers().bufferSource(), mc.player, 15728880);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(listener);
+        }
+        check(rendered[0], "first-person renderer posted a hand event during " + action);
+    }
+
+    private static List<Float> handPose(Minecraft mc, PlayerModel<AbstractClientPlayer> model) {
+        model.setupAnim(mc.player, 1, 0.4F, 5, 0, 0);
+        var left = model.leftArm;
+        var right = model.rightArm;
+        return List.of(left.x, left.y, left.z, left.xRot, left.yRot, left.zRot,
+                right.x, right.y, right.z, right.xRot, right.yRot, right.zRot);
     }
 
     private static void check(boolean condition, String message) {

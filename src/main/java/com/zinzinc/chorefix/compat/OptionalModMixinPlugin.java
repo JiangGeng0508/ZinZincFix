@@ -52,6 +52,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.ragdoll.MobRagdollPlaceholderMixin", new Rule(Patch.RAGDOLL_PLACEHOLDER, "sable_player_ragdoll")),
             Map.entry("client.panorama", new Rule(Patch.PANORAMA_TARGET, "lastworldpanorama")),
             Map.entry("client.parcool", new Rule(Patch.CARRY_ON_PARKOUR, "carryon", "emf_compat_carry_on", "parcool")),
+            Map.entry("client.parcool.ItemInHandRendererMixin", new Rule(Patch.PARCOOL_FIRST_PERSON_HANDS, "parcool")),
+            Map.entry("client.parcool.FirstPersonHandsMixin", new Rule(Patch.PARCOOL_FIRST_PERSON_HANDS, "parcool")),
             Map.entry("client.multimine", new Rule(Patch.MULTI_MINE, "multimine")),
             Map.entry("client.iris", new Rule(Patch.IRIS_RAGDOLL, "iris")),
             Map.entry("ccmodern", new Rule(Patch.CC_MODERN_PICKAXE, "cc_modern")),

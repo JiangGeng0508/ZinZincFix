@@ -1,5 +1,9 @@
 # 更新记录
 
+## 1.2.0 — 2026-11-29
+
+- 默认禁用 ParCool 3.4.x 的全部第一人称手部动画。可通过 `visuals.parCoolFirstPersonHands` 切换，重启生效。
+
 ## 1.1.17 — 2026-11-28
 
 - 修复安装 Punchy 时钓鱼线与鱼竿脱离的问题：手持钓鱼竿时将双手和鱼竿交回原版渲染，令鱼线挂点与可见鱼竿保持一致；其他物品仍由 Punchy 绘制。新增默认开启的 `visuals.punchyFishingLine` 开关。

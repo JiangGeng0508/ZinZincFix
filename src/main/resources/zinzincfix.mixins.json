@@ -42,6 +42,8 @@
     "panorama.MinecraftTargetAccessor",
     "panorama.PanoramaCaptureMixin",
     "parcool.AnimationMixin",
+    "parcool.ItemInHandRendererMixin",
+    "parcool.FirstPersonHandsMixin",
     "parcool.ChargeJumpMixin",
     "parcool.BreakfallReadyMixin",
     "parcool.PlayerDamageHandlerMixin",
