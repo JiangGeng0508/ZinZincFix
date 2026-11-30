@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // gradlew --no-configuration-cache -I tests/hose-pulley/smoke.gradle -PhoseMods=<mods> runGameTestServer
 // Add -PhoseFlowing to test the Flowing Fluids integration.
+// Add -PhoseDynamicWaters to test Dynamic Waters source markers.
 allprojects {
     afterEvaluate {
         def mods = file(providers.gradleProperty('hoseMods').get())
         def baseline = providers.gradleProperty('hoseBaseline').isPresent()
         def flowing = providers.gradleProperty('hoseFlowing').isPresent()
+        def dynamicWaters = providers.gradleProperty('hoseDynamicWaters').isPresent()
         def originals = ['create-1.21.1-6.0.10*.jar', 'pipesnphysics-3.2.1.jar'].collect { pattern ->
             fileTree(mods) { include pattern }.singleFile
         }
@@ -23,13 +25,14 @@ allprojects {
         neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
         dependencies.add('localRuntime', files(originals))
         if (flowing) dependencies.add('localRuntime', files(fileTree(mods) { include 'flowing_fluids-1.0.8-*.jar' }.singleFile))
+        if (dynamicWaters) dependencies.add('localRuntime', files(fileTree(mods) { include 'dynamicwaters-14.1.0-*.jar' }.singleFile))
         if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
         neoForge.mods { hose_smoke { sourceSet(probe) } }
         def fixture = tasks.register('generateHoseFixture') {
             def destination = layout.buildDirectory.dir('hose-pulley-smoke/generated')
             outputs.dir(destination)
             doLast {
-                ['hose_smoke', 'hose_flowing_smoke'].each { namespace ->
+                ['hose_smoke', 'hose_flowing_smoke', 'dynamic_waters_smoke'].each { namespace ->
                     def out = new File(destination.get().asFile, "data/${namespace}/structure/empty.nbt")
                     out.parentFile.mkdirs()
                     new DataOutputStream(new java.util.zip.GZIPOutputStream(new FileOutputStream(out))).withCloseable { data ->
@@ -54,10 +57,25 @@ allprojects {
                 eachFile { path = 'data/hose_smoke/structure/pump_into_pulley.nbt' }
             }
         }
+        def directory = file("build/hose-pulley-smoke/${dynamicWaters ? 'dynamic-' : ''}${flowing ? 'flowing-' : ''}${baseline ? 'baseline' : 'patched'}")
+        if (dynamicWaters) {
+            def prepare = tasks.register('prepareDynamicWatersSmoke') {
+                def config = new File(directory, 'config/dynamicwaters-common.toml')
+                outputs.file(config)
+                doLast {
+                    config.parentFile.mkdirs()
+                    // Use the real river writer in a controlled chunk. The flat GameTest
+                    // world's noise sampler cannot build Dynamic Waters' watershed tiles.
+                    config.setText('[Generation]\nnormalRiverMode = "NONE"\nenableWatersheds = false\nenableMountainLakes = false\n', 'UTF-8')
+                }
+            }
+            tasks.named('runGameTestServer') { dependsOn(prepare) }
+        }
         neoForge.runs.named('gameTestServer') {
             sourceSet = probe
-            gameDirectory = file("build/hose-pulley-smoke/${flowing ? 'flowing-' : ''}${baseline ? 'baseline' : 'patched'}")
-            systemProperty 'neoforge.enabledGameTestNamespaces', flowing ? 'hose_flowing_smoke' : 'hose_smoke'
+            gameDirectory = directory
+            systemProperty 'neoforge.enabledGameTestNamespaces',
+                    dynamicWaters ? 'dynamic_waters_smoke' : flowing ? 'hose_flowing_smoke' : 'hose_smoke'
         }
     }
 }

@@ -10,6 +10,7 @@
   "zinzincfix.configuration.gameplay.createFoodPlacement": "Create: Food 建材放置修复",
   "zinzincfix.configuration.gameplay.hosePulleyReversal": "修复 Pipes'n Physics 双软管滑轮反向泵送",
   "zinzincfix.configuration.gameplay.flowingFluidsNoEnclosure": "禁用 Flowing Fluids 水体封边",
+  "zinzincfix.configuration.gameplay.dynamicWatersSources": "标记 Dynamic Waters 生成的水源",
   "zinzincfix.configuration.gameplay.carryOnParkour": "搬运实体或方块时禁用 ParCool 动作",
   "zinzincfix.configuration.gameplay.multiMine": "Multi Mine 方块续挖进度修复",
   "zinzincfix.configuration.gameplay.handsOnCuttingBatchSize": "Hands-On Delight 每刀处理数量",

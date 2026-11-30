@@ -65,6 +65,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("flowingfluids", new Rule(Patch.FLOWING_HOSE_PULLEY, "create", "flowing_fluids")),
             Map.entry("flowingfluids.BoundaryColumnMixin", new Rule(Patch.FLOWING_HOSE_PULLEY, "create", "flowing_fluids", "pipesnphysics")),
             Map.entry("flowingfluids.PlugWaterFeatureMixin", new Rule(Patch.FLOWING_FLUIDS_NO_ENCLOSURE, "flowing_fluids")),
+            Map.entry("dynamicwaters", new Rule(Patch.DYNAMIC_WATERS_SOURCES, "dynamicwaters")),
+            Map.entry("dynamicwaters.ModernBetaGenerationMixin", new Rule(Patch.DYNAMIC_WATERS_SOURCES, "dynamicwaters", "moderner_beta")),
             Map.entry("client.iris", new Rule(Patch.IRIS_RAGDOLL, "iris")),
             Map.entry("ccmodern", new Rule(Patch.CC_MODERN_PICKAXE, "cc_modern")),
             Map.entry("simulatedcoasters", new Rule(Patch.COASTER_SCAN, "simulatedcoasters")),
@@ -281,6 +283,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (!mixinClassName.startsWith(MIXIN_ROOT)) return false;
         String relative = mixinClassName.substring(MIXIN_ROOT.length());
+        if (relative.equals("dynamicwaters.ChunkSourceMixin")) return true;
         if (relative.equals("handsondelight.BoardLogicMixin"))
             return loaded("handson_delight")
                     && LoadingModList.get().getModFileById("handson_delight").versionString().equals("1.7.2");
@@ -303,6 +306,8 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             return LoadingModList.get().getModFileById("flowing_fluids").versionString().equals("1.0.8")
                     && (!relative.equals("flowingfluids.BoundaryColumnMixin")
                     || LoadingModList.get().getModFileById("pipesnphysics").versionString().equals("3.2.1"));
+        if (relative.startsWith("dynamicwaters."))
+            return LoadingModList.get().getModFileById("dynamicwaters").versionString().equals("14.1.0");
         if (relative.startsWith("client.ragdoll.Emf"))
             return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
         return switch (relative) {
@@ -321,6 +326,9 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         if (mixinClassName.equals(MIXIN_ROOT + "flowingfluids.HosePulleyMixin")) {
             FlowingHosePulleyCompat.patch(targetClass);
+        } else if (mixinClassName.equals(MIXIN_ROOT + "dynamicwaters.RiverGenerationMixin")
+                || mixinClassName.equals(MIXIN_ROOT + "dynamicwaters.ModernBetaGenerationMixin")) {
+            DynamicWatersGeneration.patch(targetClass);
         }
     }
 }

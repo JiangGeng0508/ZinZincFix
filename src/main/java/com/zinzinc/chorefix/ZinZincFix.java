@@ -2,6 +2,7 @@
 package com.zinzinc.chorefix;
 
 import com.mojang.logging.LogUtils;
+import com.zinzinc.chorefix.compat.DynamicWaterSources;
 import com.zinzinc.chorefix.config.ActivePatches;
 import com.zinzinc.chorefix.config.Patch;
 import net.minecraft.network.chat.Component;
@@ -25,6 +26,7 @@ public final class ZinZincFix {
     private static ModConfigSpec.IntValue cuttingBatchSize;
 
     public ZinZincFix(ModContainer container, IEventBus bus) {
+        DynamicWaterSources.register(bus);
         var builder = new ModConfigSpec.Builder();
         for (Patch patch : Patch.values()) {
             builder.comment(patch.comment).translation("zinzincfix.configuration." + patch.path)

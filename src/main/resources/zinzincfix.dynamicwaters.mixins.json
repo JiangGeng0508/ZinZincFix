@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.zinzinc.chorefix.mixin.dynamicwaters",
+  "plugin": "com.zinzinc.chorefix.compat.OptionalModMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "RiverGenerationMixin",
+    "ModernBetaGenerationMixin",
+    "ChunkSourceMixin",
+    "ChunkRegenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
