@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.zinzinc.chorefix.mixin.pipesnphysics",
+  "plugin": "com.zinzinc.chorefix.compat.OptionalModMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BoundaryColumnMixin",
+    "FlowSolverMixin",
+    "PipeFlowExecutorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

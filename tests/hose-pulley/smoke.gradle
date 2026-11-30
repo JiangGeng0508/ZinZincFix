@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// gradlew --no-configuration-cache -I tests/hose-pulley/smoke.gradle -PhoseMods=<mods> runGameTestServer
+// Add -PhoseFlowing to test the Flowing Fluids integration.
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('hoseMods').get())
+        def baseline = providers.gradleProperty('hoseBaseline').isPresent()
+        def flowing = providers.gradleProperty('hoseFlowing').isPresent()
+        def originals = ['create-1.21.1-6.0.10*.jar', 'pipesnphysics-3.2.1.jar'].collect { pattern ->
+            fileTree(mods) { include pattern }.singleFile
+        }
+        def probe = sourceSets.create('hoseSmoke') {
+            java.srcDir('tests/hose-pulley/src')
+            resources.srcDir('tests/hose-pulley/resources')
+            compileClasspath += sourceSets.main.compileClasspath + files(originals)
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        def ponderLibraries = tasks.register('prepareHosePonder', Copy) {
+            from(zipTree(originals.first())) { include 'META-INF/jarjar/ponder-*.jar' }
+            into(layout.buildDirectory.dir('hose-pulley-smoke/libraries'))
+        }
+        probe.compileClasspath += files(fileTree('build/hose-pulley-smoke/libraries')).builtBy(ponderLibraries)
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        dependencies.add('localRuntime', files(originals))
+        if (flowing) dependencies.add('localRuntime', files(fileTree(mods) { include 'flowing_fluids-1.0.8-*.jar' }.singleFile))
+        if (!baseline) dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { hose_smoke { sourceSet(probe) } }
+        def fixture = tasks.register('generateHoseFixture') {
+            def destination = layout.buildDirectory.dir('hose-pulley-smoke/generated')
+            outputs.dir(destination)
+            doLast {
+                ['hose_smoke', 'hose_flowing_smoke'].each { namespace ->
+                    def out = new File(destination.get().asFile, "data/${namespace}/structure/empty.nbt")
+                    out.parentFile.mkdirs()
+                    new DataOutputStream(new java.util.zip.GZIPOutputStream(new FileOutputStream(out))).withCloseable { data ->
+                        data.writeByte(10); data.writeUTF('')
+                        data.writeByte(3); data.writeUTF('DataVersion'); data.writeInt(3955)
+                        data.writeByte(9); data.writeUTF('size'); data.writeByte(3); data.writeInt(3)
+                        [14, 9, 8].each { data.writeInt(it) }
+                        data.writeByte(9); data.writeUTF('blocks'); data.writeByte(10); data.writeInt(0)
+                        data.writeByte(9); data.writeUTF('entities'); data.writeByte(10); data.writeInt(0)
+                        data.writeByte(9); data.writeUTF('palette'); data.writeByte(10); data.writeInt(1)
+                        data.writeByte(8); data.writeUTF('Name'); data.writeUTF('minecraft:air'); data.writeByte(0)
+                        data.writeByte(0)
+                    }
+                }
+            }
+        }
+        tasks.named(probe.processResourcesTaskName) {
+            from(fixture)
+            from(zipTree(originals.last())) {
+                include 'data/pipesnphysics/structure/common/pump_into_pulley.nbt'
+                includeEmptyDirs = false
+                eachFile { path = 'data/hose_smoke/structure/pump_into_pulley.nbt' }
+            }
+        }
+        neoForge.runs.named('gameTestServer') {
+            sourceSet = probe
+            gameDirectory = file("build/hose-pulley-smoke/${flowing ? 'flowing-' : ''}${baseline ? 'baseline' : 'patched'}")
+            systemProperty 'neoforge.enabledGameTestNamespaces', flowing ? 'hose_flowing_smoke' : 'hose_smoke'
+        }
+    }
+}

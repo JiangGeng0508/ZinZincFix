@@ -54,10 +54,16 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.parcool", new Rule(Patch.CARRY_ON_PARKOUR, "carryon", "emf_compat_carry_on", "parcool")),
             Map.entry("client.parcool.ItemInHandRendererMixin", new Rule(Patch.PARCOOL_FIRST_PERSON_HANDS, "parcool")),
             Map.entry("client.parcool.FirstPersonHandsMixin", new Rule(Patch.PARCOOL_FIRST_PERSON_HANDS, "parcool")),
+            Map.entry("client.parcool.EntityGroundAccessor", new Rule(Patch.PARCOOL_GROUNDED_FAST_RUN, "parcool")),
+            Map.entry("client.parcool.FastRunMixin", new Rule(Patch.PARCOOL_GROUNDED_FAST_RUN, "parcool")),
+            Map.entry("client.parcool.FastRunningAnimatorMixin", new Rule(Patch.PARCOOL_GROUNDED_FAST_RUN, "parcool")),
             Map.entry("client.parcool.RollAnimatorMixin", new Rule(Patch.PARCOOL_SIDE_ROLL_CAMERA, "parcool")),
             Map.entry("client.parcool.ParCoolPoseMixin", new Rule(Patch.PARCOOL_GROUND_POSES, "parcool", "emf_compat_parcool")),
             Map.entry("client.multimine", new Rule(Patch.MULTI_MINE, "multimine")),
             Map.entry("client.pipesnphysics", new Rule(Patch.PIPE_FLUID_RENDERING, "pipesnphysics")),
+            Map.entry("pipesnphysics", new Rule(Patch.HOSE_PULLEY_REVERSAL, "pipesnphysics")),
+            Map.entry("flowingfluids", new Rule(Patch.FLOWING_HOSE_PULLEY, "create", "flowing_fluids")),
+            Map.entry("flowingfluids.BoundaryColumnMixin", new Rule(Patch.FLOWING_HOSE_PULLEY, "create", "flowing_fluids", "pipesnphysics")),
             Map.entry("client.iris", new Rule(Patch.IRIS_RAGDOLL, "iris")),
             Map.entry("ccmodern", new Rule(Patch.CC_MODERN_PICKAXE, "cc_modern")),
             Map.entry("simulatedcoasters", new Rule(Patch.COASTER_SCAN, "simulatedcoasters")),
@@ -290,8 +296,12 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             return LoadingModList.get().getModFileById("parcool").versionString().startsWith("3.4.");
         if (relative.startsWith("client.multimine."))
             return LoadingModList.get().getModFileById("multimine").versionString().equals("1.21.1.1NF");
-        if (relative.startsWith("client.pipesnphysics."))
+        if (relative.startsWith("client.pipesnphysics.") || relative.startsWith("pipesnphysics."))
             return LoadingModList.get().getModFileById("pipesnphysics").versionString().equals("3.2.1");
+        if (relative.startsWith("flowingfluids."))
+            return LoadingModList.get().getModFileById("flowing_fluids").versionString().equals("1.0.8")
+                    && (!relative.equals("flowingfluids.BoundaryColumnMixin")
+                    || LoadingModList.get().getModFileById("pipesnphysics").versionString().equals("3.2.1"));
         if (relative.startsWith("client.ragdoll.Emf"))
             return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
         return switch (relative) {
@@ -306,5 +316,10 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
     @Override public List<String> getMixins() { return null; }
     @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
-    @Override public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
+    @Override
+    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.equals(MIXIN_ROOT + "flowingfluids.HosePulleyMixin")) {
+            FlowingHosePulleyCompat.patch(targetClass);
+        }
+    }
 }

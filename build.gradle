@@ -27,6 +27,10 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
+    maven {
+        url = 'https://maven.createmod.net'
+        content { includeGroup 'net.createmod.ponder' }
+    }
 }
 
 neoForge {
@@ -71,6 +75,9 @@ configurations {
 dependencies {
     // Wakes is used for compilation only; patches remain optional at runtime.
     compileOnly('maven.modrinth:wakes-reforged:Z3Ic8n5N') { transitive = false }
+    compileOnly('maven.modrinth:create-pipes-n-physics:kH90vhqN') { transitive = false }
+    compileOnly('maven.modrinth:create:6.0.10+mc1.21.1') { transitive = false }
+    compileOnly('net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1') { transitive = false }
     prelaunchLibraries 'com.electronwill.night-config:toml:3.8.3'
     prelaunchLibraries 'org.ow2.asm:asm-tree:9.8'
 }
