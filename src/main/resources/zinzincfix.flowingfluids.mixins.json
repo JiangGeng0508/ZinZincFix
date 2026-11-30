@@ -9,7 +9,8 @@
     "FluidFillingBehaviourMixin",
     "OpenEndedPipeAccessor",
     "OpenEndFluidHandlerMixin",
-    "BoundaryColumnMixin"
+    "BoundaryColumnMixin",
+    "PlugWaterFeatureMixin"
   ],
   "injectors": {
     "defaultRequire": 1

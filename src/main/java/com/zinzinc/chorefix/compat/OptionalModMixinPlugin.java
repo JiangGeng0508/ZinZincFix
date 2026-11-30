@@ -64,6 +64,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("pipesnphysics", new Rule(Patch.HOSE_PULLEY_REVERSAL, "pipesnphysics")),
             Map.entry("flowingfluids", new Rule(Patch.FLOWING_HOSE_PULLEY, "create", "flowing_fluids")),
             Map.entry("flowingfluids.BoundaryColumnMixin", new Rule(Patch.FLOWING_HOSE_PULLEY, "create", "flowing_fluids", "pipesnphysics")),
+            Map.entry("flowingfluids.PlugWaterFeatureMixin", new Rule(Patch.FLOWING_FLUIDS_NO_ENCLOSURE, "flowing_fluids")),
             Map.entry("client.iris", new Rule(Patch.IRIS_RAGDOLL, "iris")),
             Map.entry("ccmodern", new Rule(Patch.CC_MODERN_PICKAXE, "cc_modern")),
             Map.entry("simulatedcoasters", new Rule(Patch.COASTER_SCAN, "simulatedcoasters")),

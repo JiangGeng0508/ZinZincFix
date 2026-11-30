@@ -15,6 +15,7 @@ public enum Patch {
     CLEAR_CHAT("gameplay.clearChat", "清空聊天记录指令"),
     CREATE_FOOD_PLACEMENT("gameplay.createFoodPlacement", "Create: Food 建材放置修复"),
     HOSE_PULLEY_REVERSAL("gameplay.hosePulleyReversal", "修复 Pipes'n Physics 双软管滑轮反向泵送"),
+    FLOWING_FLUIDS_NO_ENCLOSURE("gameplay.flowingFluidsNoEnclosure", "禁用 Flowing Fluids 水体封边"),
     CARRY_ON_PARKOUR("gameplay.carryOnParkour", "搬运实体或方块时禁用 ParCool 动作"),
     MULTI_MINE("gameplay.multiMine", "Multi Mine 方块续挖进度修复"),
     CC_MODERN_PICKAXE("gameplay.ccModernPickaxe", "CC: Modern 镐子挖掘等级修复"),
