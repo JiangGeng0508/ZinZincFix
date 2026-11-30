@@ -46,6 +46,7 @@
   "zinzincfix.configuration.visuals.punchyFishingLine": "Keep Punchy fishing lines attached to the rod",
   "zinzincfix.configuration.visuals.punchyFastRunHands": "Keep Punchy arm animations during ParCool fast running",
   "zinzincfix.configuration.visuals.parCoolFirstPersonHands": "Disable ParCool first-person hand animations",
+  "zinzincfix.configuration.visuals.parCoolSideRollCamera": "Make the ParCool side-roll camera follow the body",
   "zinzincfix.configuration.visuals.leadTouchMotion": "Touch'n Motion two-handed lead interactions and body pose",
   "zinzincfix.configuration.performance.coasterScan": "Simulated Coasters ship scanning",
   "zinzincfix.configuration.performance.aliveCombat": "AliveCombat method lookup caching",

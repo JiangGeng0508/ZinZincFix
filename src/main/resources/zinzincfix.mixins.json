@@ -44,6 +44,7 @@
     "parcool.AnimationMixin",
     "parcool.ItemInHandRendererMixin",
     "parcool.FirstPersonHandsMixin",
+    "parcool.RollAnimatorMixin",
     "parcool.ChargeJumpMixin",
     "parcool.BreakfallReadyMixin",
     "parcool.PlayerDamageHandlerMixin",

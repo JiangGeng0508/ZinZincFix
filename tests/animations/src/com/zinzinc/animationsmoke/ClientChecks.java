@@ -66,6 +66,7 @@ public final class ClientChecks {
             check(!(boolean) isCanceled.invoke(fastRunOption, rightLeg),
                     "ParCool fast run keeps its other leg animation");
             checkParCoolHandRendering(mc, animatorBaseClass);
+            ParCoolRollChecks.run(mc, PATCHED);
         }
         Class<?> fwa = Class.forName("fr.madu59.fwa.FancyWorldAnimationsClient");
         Method update = fwa.getMethod("onBlockUpdate", BlockPos.class, BlockState.class, BlockState.class);
