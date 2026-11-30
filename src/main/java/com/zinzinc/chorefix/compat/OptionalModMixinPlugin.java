@@ -55,7 +55,9 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.parcool.ItemInHandRendererMixin", new Rule(Patch.PARCOOL_FIRST_PERSON_HANDS, "parcool")),
             Map.entry("client.parcool.FirstPersonHandsMixin", new Rule(Patch.PARCOOL_FIRST_PERSON_HANDS, "parcool")),
             Map.entry("client.parcool.RollAnimatorMixin", new Rule(Patch.PARCOOL_SIDE_ROLL_CAMERA, "parcool")),
+            Map.entry("client.parcool.ParCoolPoseMixin", new Rule(Patch.PARCOOL_GROUND_POSES, "parcool", "emf_compat_parcool")),
             Map.entry("client.multimine", new Rule(Patch.MULTI_MINE, "multimine")),
+            Map.entry("client.pipesnphysics", new Rule(Patch.PIPE_FLUID_RENDERING, "pipesnphysics")),
             Map.entry("client.iris", new Rule(Patch.IRIS_RAGDOLL, "iris")),
             Map.entry("ccmodern", new Rule(Patch.CC_MODERN_PICKAXE, "cc_modern")),
             Map.entry("simulatedcoasters", new Rule(Patch.COASTER_SCAN, "simulatedcoasters")),
@@ -281,10 +283,15 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         if (rule == null || !rule.applies()) return false;
         if (relative.startsWith("createfood."))
             return LoadingModList.get().getModFileById("createfood").versionString().equals("3.1.0");
+        if (relative.equals("client.parcool.ParCoolPoseMixin"))
+            return LoadingModList.get().getModFileById("parcool").versionString().startsWith("3.4.")
+                    && LoadingModList.get().getModFileById("emf_compat_parcool").versionString().equals("1.0.1");
         if (relative.startsWith("client.parcool."))
             return LoadingModList.get().getModFileById("parcool").versionString().startsWith("3.4.");
         if (relative.startsWith("client.multimine."))
             return LoadingModList.get().getModFileById("multimine").versionString().equals("1.21.1.1NF");
+        if (relative.startsWith("client.pipesnphysics."))
+            return LoadingModList.get().getModFileById("pipesnphysics").versionString().equals("3.2.1");
         if (relative.startsWith("client.ragdoll.Emf"))
             return Boolean.getBoolean("zinzincfix.compat.modernEmfRagdoll");
         return switch (relative) {

@@ -47,6 +47,8 @@
   "zinzincfix.configuration.visuals.punchyFastRunHands": "ParCool 快跑时保留 Punchy 手部动画",
   "zinzincfix.configuration.visuals.parCoolFirstPersonHands": "禁用 ParCool 第一人称手部动画",
   "zinzincfix.configuration.visuals.parCoolSideRollCamera": "ParCool 侧滚镜头跟随身体旋转",
+  "zinzincfix.configuration.visuals.parCoolGroundPoses": "修复 ParCool 滑铲与匍匐的肢体错位",
+  "zinzincfix.configuration.visuals.pipeFluidRendering": "修复玻璃管道内液体不可见",
   "zinzincfix.configuration.visuals.leadTouchMotion": "Touch'n Motion 铅门与拉杆双手交互及姿态",
   "zinzincfix.configuration.performance.coasterScan": "Simulated Coasters 船体扫描优化",
   "zinzincfix.configuration.performance.aliveCombat": "AliveCombat 方法查询缓存",

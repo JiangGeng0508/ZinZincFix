@@ -1,5 +1,11 @@
 # 更新记录
 
+## 1.2.1 — 2026-11-30
+
+- ParCool 侧滚时让第一人称镜头跟随身体旋转。
+- 修复 FA Player 与 EMF Compat 下 ParCool 滑铲和匍匐时的第三人称肢体错位。
+- 修复 Pipes’n Physics 3.2.1 的玻璃管道内液体不可见的问题。
+
 ## 1.2.0 — 2026-11-29
 
 - 默认禁用 ParCool 3.4.x 的全部第一人称手部动画。可通过 `visuals.parCoolFirstPersonHands` 切换，重启生效。

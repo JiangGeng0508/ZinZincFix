@@ -51,6 +51,8 @@ public enum Patch {
     PUNCHY_FAST_RUN_HANDS("visuals.punchyFastRunHands", "ParCool 快跑时保留 Punchy 手部动画"),
     PARCOOL_FIRST_PERSON_HANDS("visuals.parCoolFirstPersonHands", "禁用 ParCool 第一人称手部动画"),
     PARCOOL_SIDE_ROLL_CAMERA("visuals.parCoolSideRollCamera", "ParCool 侧滚镜头跟随身体旋转"),
+    PARCOOL_GROUND_POSES("visuals.parCoolGroundPoses", "修复 ParCool 滑铲与匍匐的肢体错位"),
+    PIPE_FLUID_RENDERING("visuals.pipeFluidRendering", "修复玻璃管道内液体不可见"),
     LEAD_TOUCH_MOTION("visuals.leadTouchMotion", "Touch'n Motion 铅门与拉杆双手交互及姿态"),
     COASTER_SCAN("performance.coasterScan", "Simulated Coasters 船体扫描优化"),
     ALIVE_COMBAT("performance.aliveCombat", "AliveCombat 方法查询缓存"),
