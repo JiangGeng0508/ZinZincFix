@@ -62,6 +62,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.multimine", new Rule(Patch.MULTI_MINE, "multimine")),
             Map.entry("client.pipesnphysics", new Rule(Patch.PIPE_FLUID_RENDERING, "pipesnphysics")),
             Map.entry("pipesnphysics", new Rule(Patch.HOSE_PULLEY_REVERSAL, "pipesnphysics")),
+            Map.entry("pipesnphysics.GraphCacheEntryMixin", new Rule(Patch.PIPE_GRAPH_CACHE, "pipesnphysics")),
             Map.entry("flowingfluids", new Rule(Patch.FLOWING_HOSE_PULLEY, "create", "flowing_fluids")),
             Map.entry("flowingfluids.BoundaryColumnMixin", new Rule(Patch.FLOWING_HOSE_PULLEY, "create", "flowing_fluids", "pipesnphysics")),
             Map.entry("flowingfluids.PlugWaterFeatureMixin", new Rule(Patch.FLOWING_FLUIDS_NO_ENCLOSURE, "flowing_fluids")),
@@ -250,6 +251,25 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
+    private static boolean usesRetryingVoxyRequests() {
+        if (!loaded("voxy")) return false;
+        var info = LoadingModList.get().getModFileById("voxy");
+        if (info.getMods().stream().noneMatch(mod -> mod.getModId().equals("voxy")
+                && mod.getVersion().toString().equals("0.2.20-beta+neoforge"))) return false;
+        // Dropped readbacks must be retried by the actual installed shader.
+        // This fork shares a version number with other Voxy builds.
+        var path = info.getFile().findResource("assets/voxy/shaders/lod/hierarchical/traversal_dev.comp");
+        try {
+            String shader = Files.readString(path);
+            return shader.contains("bool retryExpiredRequest = hasRequested(node) && requestAge >= 96u;")
+                    && shader.contains("if (!hasRequested(node) || retryExpiredRequest)");
+        } catch (IOException failure) {
+            org.slf4j.LoggerFactory.getLogger(OptionalModMixinPlugin.class)
+                    .warn("Could not inspect Voxy's request retry shader; skipping batch recovery", failure);
+            return false;
+        }
+    }
+
     @Override
     public void onLoad(String mixinPackage) {
         // Coremod's Nashorn sandbox cannot access LoadingModList. Publish the
@@ -277,6 +297,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         publishFlag("zinzincfix.compat.modernEmfRagdoll", ActivePatches.enabled(Patch.RAGDOLL_EMF) && usesModernEmfRagdollState());
         publishFlag("zinzincfix.compat.sodiumQuadRename", ActivePatches.enabled(Patch.VEIL_SODIUM) && usesSodiumQuadRename());
         publishFlag("zinzincfix.compat.createBetterFpsWriter", ActivePatches.enabled(Patch.HYDRAULIC_PRESS) && usesRenamedVertexWriter());
+        publishFlag("zinzincfix.compat.voxyRequestBatches", ActivePatches.enabled(Patch.VOXY_REQUEST_BATCHES) && usesRetryingVoxyRequests());
     }
 
     @Override

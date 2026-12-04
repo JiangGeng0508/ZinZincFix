@@ -1,0 +1,7 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="AGPL-3.0-only"
+[[mods]]
+modId="voxy_smoke"
+version="1"
+displayName="Voxy batch recovery smoke test"

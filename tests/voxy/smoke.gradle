@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('voxyMods').get())
+        def natives = providers.gradleProperty('voxyNatives').getOrElse(
+                new File(mods.parentFile.parentFile.parentFile,
+                        'libraries/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar').absolutePath)
+        def checks = sourceSets.create('voxySmoke') {
+            java.srcDir('tests/voxy/src')
+            compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+            runtimeClasspath = output + sourceSets.main.output + sourceSets.main.compileClasspath + files(natives)
+        }
+        tasks.register('voxyBatchTest', JavaExec) {
+            group = 'verification'
+            description = 'Executes original Voxy request loop and native queues with malformed batch headers.'
+            dependsOn tasks.named('classes')
+            classpath = checks.runtimeClasspath
+            mainClass = 'com.zinzinc.voxysmoke.BatchCheck'
+            args projectDir.absolutePath, mods.absolutePath
+            systemProperty 'java.awt.headless', 'true'
+            workingDir = layout.buildDirectory.dir('voxy-smoke/native').get().asFile
+            doFirst { workingDir.mkdirs() }
+        }
+        if (providers.gradleProperty('voxyLaunch').isPresent()) {
+            apply from: file('tests/optionalmods/fixtures.gradle')
+            def mode = providers.gradleProperty('voxyMode').getOrElse('patched')
+            if (!(mode in ['patched', 'disabled', 'no-retry', 'absent'])) throw new GradleException('Unknown voxyMode')
+            def fixtures = layout.buildDirectory.dir('voxy-smoke/fixtures-' + mode)
+            def prepare = tasks.register('prepareVoxyLaunch', JavaExec) {
+                classpath = checks.runtimeClasspath
+                mainClass = 'com.zinzinc.voxysmoke.BatchCheck'
+                args projectDir.absolutePath, mods.absolutePath, fixtures.get().asFile.absolutePath
+                outputs.dir(fixtures)
+                doLast {
+                    if (mode == 'no-retry') {
+                        def shader = new File(fixtures.get().asFile, 'assets/voxy/shaders/lod/hierarchical/traversal_dev.comp')
+                        shader.setText(shader.getText('UTF-8').replace('requestAge >= 96u', 'false'), 'UTF-8')
+                    }
+                }
+            }
+            def probe = sourceSets.create('voxyLaunch') {
+                java.srcDirs('tests/voxy/launch', 'tests/voxy/src/me')
+                compileClasspath += sourceSets.main.compileClasspath
+                resources.srcDir('tests/voxy/resources')
+                if (mode != 'absent') resources.srcDir(prepare)
+                runtimeClasspath = output + configurations.runtimeClasspath
+            }
+            addFixtureMods(probe, mode == 'absent' ? [] : ['voxy'])
+            tasks.named(probe.processResourcesTaskName) {
+                doLast {
+                    if (mode != 'absent') {
+                        new File(destinationDir, 'META-INF/neoforge.mods.toml').append(
+                                '\n[[mods]]\nmodId="voxy"\nversion="0.2.20-beta+neoforge"\ndisplayName="Voxy original-bytecode fixture"\n', 'UTF-8')
+                    }
+                }
+            }
+            neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+            dependencies.add('localRuntime', files(tasks.named('jar')))
+            // Dedicated-server dev runs omit Minecraft's client LWJGL libraries.
+            def lwjgl = tasks.register('voxyLaunchLwjgl', Jar) {
+                archiveFileName = 'voxy-smoke-lwjgl.jar'
+                destinationDirectory = layout.buildDirectory.dir('voxy-smoke/libraries')
+                duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                manifest { attributes('FMLModType': 'LIBRARY') }
+                from(zipTree(new File(file(natives).parentFile, 'lwjgl-3.3.3.jar')))
+                from(zipTree(file(natives)))
+                exclude 'META-INF/MANIFEST.MF', '**/module-info.class'
+            }
+            dependencies.add('localRuntime', files(lwjgl))
+            neoForge.mods { voxy_smoke { sourceSet(probe) } }
+            def directory = file('build/voxy-smoke/launch-' + mode)
+            def setup = tasks.register('prepareVoxyRun') {
+                doLast {
+                    new File(directory, 'config').mkdirs()
+                    new File(directory, 'config/zinzincfix-patches.toml').setText(
+                            '[compatibility]\nvoxyRequestBatches=' + (mode != 'disabled') + '\n', 'UTF-8')
+                }
+            }
+            tasks.named('runServer') { dependsOn(setup) }
+            neoForge.runs.named('server') {
+                sourceSet = probe
+                gameDirectory = directory
+                systemProperty 'voxySmoke.mode', mode
+            }
+        }
+    }
+}
