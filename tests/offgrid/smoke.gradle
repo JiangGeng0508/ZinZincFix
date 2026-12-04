@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+allprojects {
+    afterEvaluate {
+        def mods = file(providers.gradleProperty('offgridMods').get())
+        def mode = providers.gradleProperty('offgridMode').getOrElse('patched')
+        if (!(mode in ['patched', 'baseline', 'disabled', 'absent'])) throw new GradleException('Invalid offgridMode')
+        def originals = fileTree(mods) {
+            include 'offgrid-*.jar', 'handson_delight-*.jar', 'diegesis-*.jar', 'FarmersDelight-*.jar',
+                    'fwa+*.jar', 'touch_n_motion*.jar', 'emf_compat_core_*.jar',
+                    'entity_model_features-*.jar', 'entity_texture_features-*.jar',
+                    'supplementaries-*.jar', 'suppsquared-*.jar', 'moonlight-*.jar'
+        }
+        // Compile against the same original APIs that are exercised below.
+        // This also permits offline verification of the installed versions.
+        configurations.compileOnly.dependencies.removeAll {
+            it.group == 'maven.modrinth' && it.name in ['offgrid', 'pyljrXOa', 'IAzUFvS6']
+        }
+        dependencies.add('compileOnly', originals)
+        def probe = sourceSets.create('offgridSmoke') {
+            java.srcDir('tests/offgrid/src')
+            resources.srcDir('tests/offgrid/resources')
+            compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output + originals
+            runtimeClasspath = output + configurations.runtimeClasspath
+        }
+        neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
+        if (mode != 'absent') dependencies.add('localRuntime', originals)
+        if (mode != 'baseline') dependencies.add('localRuntime', files(tasks.named('jar')))
+        neoForge.mods { offgrid_smoke { sourceSet(probe) } }
+        def directory = file('build/offgrid-smoke/' + mode)
+        def prepare = tasks.register('prepareOffgridSmoke') {
+            doLast {
+                new File(directory, 'config').mkdirs()
+                new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\nrenderDistance:4\nmaxFps:60\n', 'UTF-8')
+                new File(directory, 'config/zinzincfix-patches.toml').setText(
+                        '[compatibility]\noffgridDelight=' + (mode != 'disabled') + '\noffgridTouch=' + (mode != 'disabled') + '\noffgridFwa=' + (mode != 'disabled') + '\n', 'UTF-8')
+            }
+        }
+        tasks.named('runClient') { dependsOn(prepare) }
+        neoForge.runs.named('client') {
+            sourceSet = probe
+            gameDirectory = directory
+            systemProperty 'offgridSmoke.mode', mode
+            systemProperty 'mixin.debug.export', 'true'
+            jvmArguments.add('-Xmx2G')
+        }
+    }
+}

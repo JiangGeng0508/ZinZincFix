@@ -73,6 +73,10 @@ configurations {
 }
 
 dependencies {
+    // Optional integration APIs; never bundle these mods in the released JAR.
+    compileOnly('maven.modrinth:offgrid:LwHREOwC') { transitive = false }
+    compileOnly('maven.modrinth:pyljrXOa:jRSe4cga') { transitive = false }
+    compileOnly('maven.modrinth:IAzUFvS6:hLXAMrG5') { transitive = false }
     // Wakes is used for compilation only; patches remain optional at runtime.
     compileOnly('maven.modrinth:wakes-reforged:Z3Ic8n5N') { transitive = false }
     compileOnly('maven.modrinth:create-pipes-n-physics:kH90vhqN') { transitive = false }

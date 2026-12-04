@@ -2,6 +2,18 @@
 
 Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容补丁。
 
+## 1.2.5 Replay 回放菜单弹窗层级
+
+ReforgedPlayMod 0.3 的 jGui 按逻辑层顺序绘制界面，但所有层共用相同的绘制深度。录像时间戳名称的下划线使用略靠前的字体效果深度，导致后画的重命名、删除和编辑弹窗背景无法遮住它。补丁仅在 jGui 屏幕的逐层绘制入口组合对应的深度偏移，并在每层结束后刷新缓冲、恢复变换；保留原有布局、下划线、输入分发和弹窗操作。
+
+visuals.replayGuiLayers 默认开启，修改后重启生效，独立于录制恢复与暂停菜单按钮开关。隔离对照验证见 [Replay 回归](../tests/replay/README.md)。
+
+## 1.2.4 Offgrid 重叠方块动画
+
+Hands-On Delight 的切菜板交互保留 Offgrid 层身份，场景、界面、摄像机与点击反算使用同一位移；服务端会话在后续操作中继续读取该层，而非同坐标的主方块。Touch'n Motion 沿用自身的扫描、IK、可达性和仲裁，为命中的附加层提供正确的方块状态与接触点，并区分同格内的接触目标。Fancy World Animations 接收附加层的预测和同步更新，分别保存、反转及绘制每层动画。
+
+三个开关为 compatibility.offgridDelight、compatibility.offgridTouch、compatibility.offgridFwa，默认开启，修改后重启。适配 Offgrid 1.0.7+1.21.1、Hands-On Delight 1.8.0 / Diegesis 1.0.0-beta.19.4、Touch'n Motion 1.0.5，以及 FWA 元数据版本 1.3.10（实例文件名为 fwa+1.21.1-neoforge-1.3.4.jar）。Diegesis 协议按格保存工作站会话；同格内不同工作站不能同时合并为一个会话。验证范围见 [Offgrid 回归](../tests/offgrid/README.md)。
+
 ## 1.2.3 Voxy 异常节点请求批次恢复
 
 Voxy 的异步节点管理线程遇到负数或超过缓冲区容量的请求计数时，原本会直接退出，并在下一次提交工作时导致客户端闪退。补丁丢弃整批异常请求，沿用原有批次释放及工作量结算，后续正常请求继续处理。只有已确认包含 96 帧请求超时重试的 Voxy 0.2.20-beta+neoforge 分支才启用；未处理的请求由原着色器重新提交。不会截断计数后继续读取异常负载。

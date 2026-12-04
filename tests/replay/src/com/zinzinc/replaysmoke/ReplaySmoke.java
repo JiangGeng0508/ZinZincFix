@@ -23,7 +23,8 @@ public final class ReplaySmoke {
 
     public static void afterFrame() {
         var mc = Minecraft.getInstance();
-        if (mc.getOverlay() != null || !(mc.screen instanceof TitleScreen) || ++frames < 5) return;
+        if (mc.getOverlay() != null || ++frames < 5) return;
+        if (System.getProperty("replaySmoke.layers") == null && !(mc.screen instanceof TitleScreen)) return;
         try {
             if (Boolean.getBoolean("replaySmoke.absent")) {
                 try {
@@ -32,6 +33,8 @@ public final class ReplaySmoke {
                 } catch (ClassNotFoundException expected) { }
                 System.out.println("REPLAY ABSENT PASS: packaged patch loads without Replay");
                 finish(0);
+            } else if (System.getProperty("replaySmoke.layers") != null) {
+                LayerChecks.afterFrame();
             } else {
                 ClientChecks.afterFrame();
             }

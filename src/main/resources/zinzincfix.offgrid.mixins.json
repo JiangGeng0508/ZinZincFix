@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.zinzinc.chorefix.mixin.offgrid",
+  "plugin": "com.zinzinc.chorefix.compat.OptionalModMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["StationManagerMixin", "ActiveStationMixin", "DiegesisSubLevelsMixin"],
+  "injectors": {"defaultRequire": 1}
+}

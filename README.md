@@ -2,7 +2,7 @@
 
 Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容与性能补丁。对应模组未安装时，自动跳过相关补丁。
 
-当前版本：**1.1.16**。源码与反馈：[GitHub](https://github.com/JiangGeng0508/ZinZincFix) · [问题反馈](https://github.com/JiangGeng0508/ZinZincFix/issues) · [更新记录](CHANGELOG.md)。
+当前版本：**1.2.5**。源码与反馈：[GitHub](https://github.com/JiangGeng0508/ZinZincFix) · [问题反馈](https://github.com/JiangGeng0508/ZinZincFix/issues) · [更新记录](CHANGELOG.md)。
 
 ## 构建与安装
 
@@ -14,10 +14,10 @@ Minecraft 1.21.1 / NeoForge 21.1.265+ 整合包兼容与性能补丁。对应模
 
 Linux / macOS 使用 `./gradlew build`。
 
-- `build/libs/zinzincfix-1.1.16.jar`：放入 `mods`，替换旧版 Mod JAR。
+- `build/libs/zinzincfix-1.2.5.jar`：放入 `mods`，替换旧版 Mod JAR。
 - `build/libs/zinzincfix-prelaunch.jar`：独立启动前工具，通过启动器调用；接入方法见 [功能详情](docs/features.md)，不要放入 `mods`。
-- `build/libs/zinzincfix-1.1.16-sources.jar`：Mod 源码。
-- `build/distributions/zinzincfix-1.1.16-sources.zip`：完整项目源码，包含 prelaunch、构建脚本、文档和测试。
+- `build/libs/zinzincfix-1.2.5-sources.jar`：Mod 源码。
+- `build/distributions/zinzincfix-1.2.5-sources.zip`：完整项目源码，包含 prelaunch、构建脚本、文档和测试。
 
 ## 许可证
 
@@ -30,12 +30,14 @@ Linux / macOS 使用 `./gradlew build`。
 - **EMF Compat / Carry On / ParCool**：搬运方块或实体期间停用跑酷动作，保留 EMF Compat 的搬运姿势，放下后恢复。
 - **Multi Mine / Simulated Coasters**：修复挖到一半松手或换方块后无法正确续挖的问题。
 - **Hands-On Delight**：砧板每次完成切割默认处理 1 份原料，可设为 1–16。
+- **Offgrid / Hands-On Delight / Touch'n Motion / FWA**：修复同格附加层的切菜板交互与界面定位、按钮和门的接触动画，以及各层独立的方块动画。
 
 - **World Play Time** 在选档界面显示本实例所有本地存档的累计游玩时间，删档后仍保留。
 - **DnDesires / Create Better FPS / Sodium**：修复液压机加热及超级加热配方在 JEI、EMI 中的燃烧室绘制。
 - **Create: Food**：修复放置石头、磨制黑石和木板时误将底块合成为压力板的问题，保留展示食物的加工交互。
 - **Oreganized / FWA / Punchy / Touch'n Motion**：保留铅制方块触发时的平滑动画，隐藏重复的第一人称手部；铅制拉杆和铅门沿用 Touch'n Motion 的被动吸附，扩展为双手。使用钓鱼竿时让 Punchy 沿用原版双手与竿的变换，保持鱼线连接在竿上。
 - **Replay**：未开启录制时不提示恢复录像；恢复提示使用正常保存时的右上角“录像名称／X／完成”面板，可改名恢复或放弃。
+- **Replay 回放菜单**：修复列表时间戳名称的下划线穿透重命名、删除、编辑等弹窗的问题。
 - **Ji AFK Cinematic / Replay**：跳过无原版移动输入的摄像机玩家，避免回放期间活动监控闪退，正常游戏仍使用原生 AFK 检测。
 - **Replay / Spatial GUI**：暂停、继续、开始和停止录制按钮随暂停菜单一起变换，保留原生录制操作。
 - **Veil / Sodium**：适配 Sodium 0.8.14 的 `ModelQuadView` 重命名，修复进入世界时水流渲染 Mixin 注入崩溃，其他 Veil Sodium 补丁保持不变。

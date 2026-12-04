@@ -29,6 +29,10 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
     }
 
     private static final Map<String, Rule> RULES = Map.ofEntries(
+            Map.entry("offgrid", new Rule(Patch.OFFGRID_DELIGHT, "offgrid", "diegesis", "handson_delight")),
+            Map.entry("client.offgriddelight", new Rule(Patch.OFFGRID_DELIGHT, "offgrid", "diegesis", "handson_delight")),
+            Map.entry("client.offgridtouch", new Rule(Patch.OFFGRID_TOUCH, "offgrid", "touch_n_motion")),
+            Map.entry("client.offgridfwa", new Rule(Patch.OFFGRID_FWA, "offgrid", "fwa")),
             Map.entry("client.wakes", new Rule(Patch.WAKES, "wakes")),
             Map.entry("client.worldplaytime", new Rule(Patch.WORLD_PLAY_TIME, "worldplaytime")),
             Map.entry("client.tacz", new Rule(Patch.TACZ, "tacz")),
@@ -42,6 +46,7 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
             Map.entry("client.subtleeffects.FireflyManagerMixin", new Rule(Patch.FIREFLIES, "subtle_effects")),
             Map.entry("client.subtleeffects.BiomeEffectsManagerMixin", new Rule(Patch.BIOME_EFFECTS, "subtle_effects")),
             Map.entry("client.replaymod", new Rule(Patch.REPLAY_RECOVERY, "reforgedplaymod")),
+            Map.entry("client.replaylayers", new Rule(Patch.REPLAY_GUI_LAYERS, "reforgedplaymod")),
             Map.entry("client.replaymod.GuiRecordingControlsMixin", new Rule(Patch.REPLAY_PAUSE_BUTTONS, "reforgedplaymod")),
             Map.entry("client.replaymod.ScreenWidgetAccessor", new Rule(Patch.REPLAY_PAUSE_BUTTONS, "reforgedplaymod")),
             Map.entry("client.afkcinematic", new Rule(Patch.AFK_REPLAY, "ji_afk_cinematic")),
@@ -312,6 +317,16 @@ public final class OptionalModMixinPlugin implements IMixinConfigPlugin {
         if (separator < 0) return false;
         Rule rule = RULES.getOrDefault(relative, RULES.get(relative.substring(0, separator)));
         if (rule == null || !rule.applies()) return false;
+        if (relative.startsWith("client.replaylayers."))
+            return LoadingModList.get().getModFileById("reforgedplaymod").versionString().equals("0.3");
+        if (relative.startsWith("offgrid.") || relative.startsWith("client.offgrid")) {
+            if (!LoadingModList.get().getModFileById("offgrid").versionString().equals("1.0.7+1.21.1")) return false;
+            if (relative.startsWith("offgrid.") || relative.startsWith("client.offgriddelight."))
+                return LoadingModList.get().getModFileById("diegesis").versionString().equals("1.0.0-beta.19.4");
+            if (relative.startsWith("client.offgridtouch."))
+                return LoadingModList.get().getModFileById("touch_n_motion").versionString().equals("1.0.5");
+            return LoadingModList.get().getModFileById("fwa").versionString().equals("1.3.10");
+        }
         if (relative.startsWith("createfood."))
             return LoadingModList.get().getModFileById("createfood").versionString().equals("3.1.0");
         if (relative.equals("client.parcool.ParCoolPoseMixin"))

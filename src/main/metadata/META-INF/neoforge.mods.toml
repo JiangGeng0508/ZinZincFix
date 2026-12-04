@@ -38,6 +38,9 @@ config="${mod_id}.createfood.mixins.json"
 config="${mod_id}.handsondelight.mixins.json"
 
 [[mixins]]
+config="${mod_id}.offgrid.mixins.json"
+
+[[mixins]]
 config="${mod_id}.pipesnphysics.mixins.json"
 
 [[mixins]]

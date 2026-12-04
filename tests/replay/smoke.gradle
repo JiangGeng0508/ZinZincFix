@@ -3,7 +3,19 @@
 allprojects {
     afterEvaluate {
         def original = file(providers.gradleProperty('replayJar').get())
-        def absent = providers.gradleProperty('replayAbsent').isPresent()
+        def layers = providers.gradleProperty('replayLayers').orNull
+        if (layers != null && !(layers in ['patched', 'baseline', 'disabled', 'absent']))
+            throw new GradleException('Invalid replayLayers mode')
+        def absent = layers == 'absent' || providers.gradleProperty('replayAbsent').isPresent()
+        // Optional installed API JARs permit the main mod to compile offline.
+        if (providers.gradleProperty('replayApiMods').isPresent()) {
+            configurations.compileOnly.dependencies.removeAll {
+                it.group == 'maven.modrinth' && it.name in ['offgrid', 'pyljrXOa', 'IAzUFvS6']
+            }
+            dependencies.add('compileOnly', fileTree(file(providers.gradleProperty('replayApiMods').get())) {
+                include 'offgrid-*.jar', 'diegesis-*.jar', 'fwa+*.jar'
+            })
+        }
         def embedded = tasks.register('prepareReplayCompileLibraries', Copy) {
             from(zipTree(original)) { include 'META-INF/jars/lwjgl-utils-*.jar' }
             into(layout.buildDirectory.dir('replay-smoke/compile-libraries'))
@@ -18,9 +30,9 @@ allprojects {
         }
         if (!absent) dependencies.add('localRuntime', files(original))
         neoForge.mods.remove(neoForge.mods.getByName('zinzincfix'))
-        dependencies.add('localRuntime', files(tasks.named('jar')))
+        if (layers != 'baseline') dependencies.add('localRuntime', files(tasks.named('jar')))
         neoForge.mods { replay_smoke { sourceSet(checks) } }
-        def directory = file("build/replay-smoke/${absent ? 'absent' : 'present'}")
+        def directory = file(layers == null ? "build/replay-smoke/${absent ? 'absent' : 'present'}" : "build/replay-smoke/layers/$layers")
         def prepare = tasks.register('prepareReplayOptions') {
             doLast {
                 directory.mkdirs()
@@ -29,6 +41,11 @@ allprojects {
                     throw new GradleException('Refusing to reset recordings outside build directory')
                 if (!providers.gradleProperty('replayRestart').isPresent()) delete(recordings.toFile())
                 new File(directory, 'options.txt').setText('onboardAccessibility:false\nguiScale:2\n', 'UTF-8')
+                if (layers != null) {
+                    new File(directory, 'config').mkdirs()
+                    new File(directory, 'config/zinzincfix-patches.toml').setText(
+                            '[visuals]\nreplayGuiLayers=' + (layers != 'disabled') + '\n', 'UTF-8')
+                }
             }
         }
         tasks.named('runClient') { dependsOn(prepare) }
@@ -39,6 +56,8 @@ allprojects {
             systemProperty 'replaySmoke.absent', absent.toString()
             systemProperty 'replaySmoke.seed', providers.gradleProperty('replaySeed').isPresent().toString()
             systemProperty 'replaySmoke.restart', providers.gradleProperty('replayRestart').isPresent().toString()
+            if (layers != null) systemProperty 'replaySmoke.layers', layers
+            jvmArguments.add('-Xmx2G')
         }
     }
 }

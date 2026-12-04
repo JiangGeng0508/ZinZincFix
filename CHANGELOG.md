@@ -1,5 +1,17 @@
 # 更新记录
 
+## 1.2.5 — 2026-12-04
+
+- 修复 Replay 回放列表时间戳名称下划线穿透重命名、删除、编辑等弹窗的问题：让 jGui 原有逻辑层使用独立绘制深度，保留列表下划线与原生操作。
+- 新增默认开启、重启生效的 visuals.replayGuiLayers 开关，仅适配 ReforgedPlayMod 0.3。
+
+## 1.2.4 — 2026-12-04
+
+- 修复 Offgrid 附加层内切菜板的 Hands-On Delight 交互、会话保持和界面坐标；保留层身份并将位移组合进原有场景变换。
+- 修复 Offgrid 附加层按钮、拉杆和门的 Touch'n Motion 目标识别与接触点位移，保留原生 IK、可达性、遮挡和占用仲裁。
+- 为 Offgrid 附加层补充 Fancy World Animations 状态通知和独立动画存储，覆盖客户端预测与服务端同步；只隐藏正在播放动画的对应层。
+- 新增默认开启、重启生效的 compatibility.offgridDelight、compatibility.offgridTouch、compatibility.offgridFwa 开关。验证命令和支持版本见 tests/offgrid/README.md。
+
 ## 1.2.3 — 2026-12-02
 
 - 修复 Voxy 0.2.20-beta+neoforge 异常节点请求批次使异步管理线程退出、继而触发客户端闪退的问题。对负数或超出批次长度的请求计数丢弃整批数据，沿用原有释放流程并允许 GPU 超时重试；正常请求和下游异常仍按原逻辑处理。

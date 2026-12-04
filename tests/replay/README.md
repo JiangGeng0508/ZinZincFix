@@ -30,3 +30,29 @@ $replay = (Get-ChildItem 'E:\App\PCL\.minecraft\versions\Aeronautics\mods' -Filt
 日志可保存到 `build/replay-analysis/smoke-{present,seed,restart,absent}.log`。截图为 `build/replay-smoke/present/outcome.png`。测试没有载入完整整合包或真实世界，不验证全部网络包、渲染导出及整包其他 UI 模组的组合行为。
 
 2026-11-24：原生名称／X／完成布局通过 55 项断言，干净截图已检查；恢复预览不会消费临时目录，改名恢复、放弃与重扫均通过。强制终止与新进程自动扫描验证通过；AFK 专项的缺少 AFK / Replay 模式也确认发布 JAR 能正常进入标题页。恢复面板使用独立绘制层级，标题页标语不会盖住文字。
+
+## 回放菜单弹窗层级
+
+LayerChecks 使用原始 Replay JAR 的 GuiReplayViewer、异步录像列表和真实弹窗。测试在自己的录像目录生成 12 个带时间戳名称的最小 MCPR 文件，通过原生鼠标入口选择列表并点击重命名、删除和编辑按钮，另加一个原生嵌套确认弹窗。
+
+每个弹窗渲染后保存一对截图：保留背景列表下划线，以及仅在测试中移除这些下划线。比较弹窗不透明内区的像素；补丁启用时应完全相同，原始版本及关闭开关时应检测到穿透差异。另检查无弹窗时下划线实际可见、鼠标选择和按钮响应正常、取消后 12 个录像文件均保留。测试不使用用户录像，也不验证录像播放、视频导出或完整整合包中的所有界面模组。
+
+~~~powershell
+$mods = 'E:/App/PCL/.minecraft/versions/Aeronautics/mods'
+$replay = (Get-ChildItem $mods -Filter 'reforgedplaymod*.jar').FullName
+# replayApiMods 只替换主工程可选 API 的编译依赖，便于使用原始安装包离线编译。
+./gradlew.bat --offline --no-configuration-cache -I tests/replay/smoke.gradle "-PreplayJar=$replay" "-PreplayApiMods=$mods" -PreplayLayers=patched runClient
+# 对照模式：baseline（不加载补丁）、disabled（加载补丁但关闭本项）、absent（不加载 Replay）。
+~~~
+
+各模式分别使用 build/replay-smoke/layers/<mode>/，截图文件名包括 list、rename、delete、edit 和 nested；underlined / plain 表示背景列表是否带下划线。普通恢复测试仍使用原来的 present / absent 目录和参数。
+
+2026-12-04（1.2.5）：patched、baseline、disabled 各通过 24 项检查。四类弹窗内区受背景下划线影响的像素如下；patched 的重命名和编辑截图已人工检查。
+
+| 模式 | 重命名 | 删除 | 编辑 | 嵌套弹窗 |
+| --- | ---: | ---: | ---: | ---: |
+| 原始版本 | 1364 | 1356 | 1368 | 1384 |
+| 补丁启用 | 0 | 0 | 0 | 0 |
+| 关闭开关 | 1364 | 1356 | 1368 | 1384 |
+
+缺少 Replay 时正常启动；原有恢复测试仍通过 55 项检查，完整构建和 JAR 内容检查通过。日志为 build/replay-inspect/ 下的 baseline.log、patched.log、disabled.log、absent-build.log、recovery.log。
